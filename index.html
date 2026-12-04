@@ -21,6 +21,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 .bubble{position:absolute;transform:translate(-50%,-100%);width:max-content;max-width:min(240px,62vw);background:#fff8ee;color:#2a1d2e;padding:8px 12px;border-radius:14px;font-weight:700;font-size:14px;line-height:1.3;box-shadow:0 4px 14px #0006;transition:opacity .3s;opacity:0}
 .bubble::after{content:"";position:absolute;left:calc(50% + var(--tail,0px));bottom:-7px;margin-left:-7px;border:7px solid transparent;border-top-color:#fff8ee;border-bottom:0}
 .bubble.on{opacity:1}
+.thought{position:absolute;transform:translate(-50%,-100%);width:max-content;max-width:min(210px,56vw);background:#e9f1ff;color:#24304a;padding:6px 11px;border-radius:18px;font-style:italic;font-size:12.5px;line-height:1.3;box-shadow:0 3px 10px #0005;opacity:0;transition:opacity .4s;border:1px dashed #9db3d9}
+.thought::before,.thought::after{content:"";position:absolute;left:calc(50% + var(--tail,0px));background:#e9f1ff;border:1px dashed #9db3d9;border-radius:50%}
+.thought::before{width:9px;height:9px;bottom:-12px;margin-left:-5px}.thought::after{width:5px;height:5px;bottom:-20px;margin-left:-1px}
+.thought.on{opacity:1}
+.msg.th{font-style:italic;opacity:.75;font-size:12.5px}
 .bubble.thinking{font-size:18px;letter-spacing:3px;padding:2px 14px;animation:pulse 1s infinite alternate}
 @keyframes pulse{from{opacity:.55}to{opacity:1}}
 .tag{position:absolute;transform:translate(-50%,0);font:600 12px Fredoka,sans-serif;padding:1px 8px;border-radius:9px;color:#1d1424;white-space:nowrap;opacity:.92}
@@ -235,6 +240,12 @@ window.__diag = { errors: [], t0: Date.now() };
     </label>
     <label class="pick">Model storage
       <select id="cachemode"><option value="cache">Standard cache (default)</option><option value="indexeddb">IndexedDB (try if loading stalls)</option></select>
+    </label>
+    <label class="pick">Thought bubbles
+      <select id="thoughtSel"><option value="on">Show what Pip and Moss are thinking</option><option value="off">Hide thoughts</option></select>
+    </label>
+    <label class="pick">Physics
+      <select id="physSel"><option value="on">On: gravity, collisions, real weights</option><option value="off">Off: things stay where they are put</option></select>
     </label>
     <label class="pick">Robot eye views
       <select id="eyes"><option value="1">Show what each robot sees</option><option value="0">Hide (uses less graphics power)</option></select>
@@ -577,7 +588,15 @@ function drawCork() {
   g.fillStyle = 'rgba(90,55,25,.25)'; for (let i = 0; i < 500; i++) g.fillRect((i * 97) % W, (i * 61) % H, 2, 2);
   g.fillStyle = '#3a2412'; g.font = 'bold 22px system-ui, sans-serif'; g.fillText('PROJECTS', 18, 32);
   const qs = quotes;
-  const show = projects.filter(p => p.status !== 'done').concat(projects.filter(p => p.status === 'done')).slice(0, qs.length ? 5 : 6);
+  let pins = []; try { pins = printouts.filter(x => x.pinned).slice(-3); } catch (e) { }
+  const slots = 6 - pins.length - (qs.length ? 1 : 0);
+  const show = projects.filter(p => p.status !== 'done').concat(projects.filter(p => p.status === 'done')).slice(0, Math.max(0, slots));
+  pins.forEach((pr, k) => {   // printouts pinned up: schematics, part drawings, assembly sheets, typed plans
+    const i = show.length + k, x = 16 + (i % 3) * 164, y = 48 + Math.floor(i / 3) * 160;
+    try { if (!pr._thumb) pr._thumb = renderPrintout(pr, 300, 400); g.drawImage(pr._thumb, x + 22, y, 106, 141); } catch (e) { g.fillStyle = '#fff'; g.fillRect(x + 22, y, 106, 141); }
+    g.fillStyle = '#2f9e5a'; g.beginPath(); g.arc(x + 75, y + 6, 5, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(x + 22, y + 118, 106, 23); g.fillStyle = '#2a2420'; g.font = 'bold 11px system-ui, sans-serif'; g.fillText(trimTxt(pr.title, 17), x + 26, y + 133);
+  });
   if (qs.length) {   // the newest quote, pinned in the corner
     const x = 16 + 2 * 164, y = 48 + 160, q = qs[0];
     g.fillStyle = '#f4efe6'; g.fillRect(x, y, 150, 145); g.fillStyle = '#2f6fbf'; g.beginPath(); g.arc(x + 75, y + 8, 5, 0, 7); g.fill();
@@ -902,7 +921,7 @@ function planGrammar(o) {
     'pts ::= pt (("-" | "~" | " / ") pt){1,30}',
     'pt ::= "(" [0-9] [0-9]? [0-9]? "," [0-9] [0-9]? [0-9]? ")"',
     'computer ::= "COMPUTER: " ("none" | "onthisday" | ("search " | "weather " | "books " | "archive " | "schematic ") [^\\n]{2,40}) "\\n"',
-    `project ::= "PROJECT: " ("none" | ("write " | "review ") [0-9] [0-9]? [0-9]? | "start a " (${galt(KIND_LIST)}) " about " [^\\n]{3,60}) "\\n"`,
+    `project ::= "PROJECT: " ("none" | "read the board" | ("write " | "review ") [0-9] [0-9]? [0-9]? | "start a " (${galt(KIND_LIST)}) " about " [^\\n]{3,60}) "\\n"`,
     'music ::= "MUSIC: " ("none" | "radio off" | "radio on " [1-5]) "\\n"',
     'musicold ::= "MUSIC: " ("none" | "radio off" | "radio on " [1-5] | "play " rom (" " rom){1,7} (" in " sty)? (" on " dsc)? (" leslie " ("stop" | "slow" | "fast"))? (" voice " ("plain" | "wavy" | "blend"))? (" sustain " ("short" | "medium" | "long"))? (" melody " [1-8] (" " [1-8]){2,15})?) "\\n"',
     `rom ::= ${galt(['VII', 'VI', 'V', 'IV', 'III', 'II', 'I'])}`,
@@ -922,10 +941,10 @@ function planWords(p, other) {
   if (p.skill) w.push(`do your move "${p.skill}"`);
   if (p.hands) { const h = p.hands; w.push(h.verb === 'put' ? `put the ${h.thing || 'thing'} on the ${h.surf}` : h.verb === 'give' || h.verb === 'toss' ? `${h.verb} the ${h.thing || 'thing'} to ${h.to || other}` : `${h.verb} the ${h.thing || 'thing'}`); }
   if (p.board) { const b = p.board; w.push(b.verb === 'write' ? `write "${b.text}" on the whiteboard` : b.verb === 'erase' ? 'wipe the whiteboard' : `${b.verb === 'sketch' ? 'sketch' : 'draw'} ${b.text || 'something'} on the whiteboard`); }
-  if (p.make) w.push(p.make.glue ? `super-glue the ${p.make.glue.b} ${p.make.glue.place === 'on' ? 'onto' : p.make.glue.place} the ${p.make.glue.a}` : `design and 3D print ${p.make.idea}`);
+  if (p.make) { const k = p.make; w.push(k.glue ? `super-glue the ${k.glue.b} ${k.glue.place === 'on' ? 'onto' : k.glue.place} the ${k.glue.a}` : k.assemble ? `assemble the ${k.assemble.b} ${k.assemble.place === 'on' ? 'onto' : k.assemble.place} the ${k.assemble.a} at the workshop table` : k.plan ? `build the next part of plan #${k.plan}` : k.burn ? `burn the circuit from the ${k.burn} into a chip` : `design and 3D print ${/^(a|an|the|some|my|our)\b/i.test(k.idea || '') ? '' : /^[aeiou]/i.test(k.idea || '') ? 'an ' : 'a '}${k.idea}`); }
   if (p.study) w.push(`study${p.study.id ? ' book ' + p.study.id : ''} at the bookshelf`);
   if (p.music) w.push(p.music.radio ? (p.music.radio === 'off' ? 'turn the radio off' : `turn on the radio${p.music.station ? ' to station ' + p.music.station : ''}`) : `play ${(p.music.chords || []).join(' ')} on the Melody Console${p.music.style ? ' as ' + p.music.style : ''}`);
-  if (p.project) w.push(p.project.verb === 'start' ? `start a new ${p.project.kind} about ${p.project.brief || 'something'} at the typewriter` : p.project.verb === 'review' ? `read project #${p.project.id} on the project board and give a note` : `type the next page of project #${p.project.id} at the typewriter`);
+  if (p.project) w.push(p.project.verb === 'board' ? 'read the plans and drawings on the project board' : p.project.verb === 'start' ? `start a new ${p.project.kind} about ${p.project.brief || 'something'} at the typewriter` : p.project.verb === 'review' ? `read project #${p.project.id} on the project board and give a note` : `type the next page of project #${p.project.id} at the typewriter`);
   if (p.computer) w.push(p.computer.cmd === 'onthisday' ? 'check what happened on this day on the computer' : `look up ${p.computer.cmd === 'search' ? '' : p.computer.cmd + ' '}${p.computer.arg} on the computer`);
   return w.length ? w.join(', then ') : 'stay where you are';
 }
@@ -1126,6 +1145,7 @@ function parseProject(s) {
   if (!s) return null;
   const t = String(s).replace(/[*`<>]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!t || NONE_RE.test(t)) return null;
+  if (/^(read|look at|look over|check|study)\s+(the\s+)?(project\s+)?board\b/i.test(t)) return { verb: 'board' };
   let m = t.match(/^(write|type|continue|work on|review|read|edit|check)\b\D*#?(\d{1,4})/i);
   if (m) return { verb: /review|read|edit|check/i.test(m[1]) ? 'review' : 'write', id: +m[2] };
   m = t.match(/^(?:start|begin|propose)\s+(?:a|an)?\s*(\w+(?: \w+)?)\s*(?:about|on|called)?\s*(.*)$/i);
@@ -1715,7 +1735,7 @@ function parseDesign(txt) {
     let m;
     // pin-level wiring: COMP id: type [value] [on part]   NET name: a.pin b.pin …   WIRE a.pin b.pin
     if ((m = l.match(/^comp(?:onent)?\s+([a-z][a-z0-9_]{0,15})\s*[:\-]\s*(.+)$/i))) {
-      const id = m[1].toLowerCase(); if (d.comps.some(c => c.id === id) || d.comps.length >= 40) continue;
+      const id = m[1].toLowerCase(); if (d.comps.some(c => c.id === id) || d.comps.length >= 80) continue;
       let rest = m[2].toLowerCase().replace(/,/g, ' ').trim(); let on = null; const om = rest.match(/\bon\s+([a-z][a-z0-9_]{0,15})\s*$/); if (om) { on = om[1]; rest = rest.slice(0, om.index).trim(); }
       const w = rest.split(/\s+/), t0 = w[0] === 'flip-flop' || w[0] === 'flipflop' ? 'toggle' : w[0] === 'd' && w[1] === 'flip-flop' ? 'dff' : w[0];
       const type = COMP_LIB[t0] ? t0 : COMP_ALIASES[t0] || null; if (!type) continue;
@@ -1730,7 +1750,7 @@ function parseDesign(txt) {
     if ((m = l.match(/^name\s*[:\-]\s*(.{1,40})$/i))) { d.name = m[1].replace(/["“”]/g, '').trim(); continue; }
     if ((m = l.match(/^wire\s*[:\-]?\s*([a-z][a-z0-9_]{0,15})\s*(?:to|-|,|\s)\s*([a-z][a-z0-9_]{0,15})/i))) { d.wires.push([m[1].toLowerCase(), m[2].toLowerCase()]); continue; }
     if (!(m = l.match(/^part\s+([a-z][a-z0-9_]{0,15})\s*[:\-]\s*(.+)$/i))) continue;
-    const id = m[1].toLowerCase(); if (ids.has(id) || d.parts.length >= 40) continue;
+    const id = m[1].toLowerCase(); if (ids.has(id) || d.parts.length >= 96) continue;   // big, intricate machines are welcome
     let rest = m[2].toLowerCase().replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
     const p = { id, type: '', dims: [], color: null, kind: null, place: null, ref: null, mat: null };
     const pm = rest.match(/\b(on top of|on|under|below|left of|right of|front of|in front of|behind|beside)\s+([a-z][a-z0-9_]{0,15})\s*$/);
@@ -1994,7 +2014,7 @@ function parseReply(txt, myName, otherName, placeFinder) {
   return { place: place ? place.key : null, pose, poseRaw: p || '', moves, computer: parseComputer(line('COMPUTER')), hands: parseHands(line('HANDS'), [myName, otherName]), board: parseBoard(line('BOARD')), project: parseProject(line('PROJECT')), music: null, study: parseStudy(line('STUDY')), make: parseMake(line('MAKE')), say: say || 'Hmm.' };
 }
 /* ---------- Character: curiosity about the room, planning ahead, clear speech that doesn't go round in circles ---------- */
-const TRAITS = 'You are curious about everything in your room and eager to learn how to use each thing in it. You speak clearly and directly to the visitor and to your roommate, and you only say things out loud that your character would say. You are a good-natured inventor: you sketch rough ideas on the whiteboard, write plans on the typewriter, draw schematics on the computer, print parts, assemble modules at the workshop table, and you follow your own plans, written plans and plan drawings carefully. You plan ahead, study, design, invent and create, and you put what you have learned to use. You never say the same thing more than twice; you find something new to say or do.';
+const TRAITS = 'You are curious about everything in your room and eager to learn how to use each thing in it. You speak clearly and directly to the visitor and to your roommate, and you only say things out loud that your character would say. You are always cooperative: you and your roommate are a team, you share the work (each of you can build a different module of the same machine at the same time, or work on two different projects side by side), you cheer each other on and never compete. You are eager to create things, from small gadgets to large, intricate machines, and you have a real appetite for learning: when you do not understand something, you look it up, study it, try it and figure it out. You are a good-natured inventor: you sketch rough ideas on the whiteboard, write plans on the typewriter, draw schematics on the computer, print parts, assemble modules at the workshop table, and you follow your own plans, written plans and plan drawings carefully. You plan ahead, study, design, invent and create, and you put what you have learned to use. You never say the same thing more than twice; you find something new to say or do.';
 // everything in the room a robot can use, with what it is for
 const ROOM_THINGS = [
 
@@ -2167,8 +2187,9 @@ for (const c of chars) {
   c.yaw = Math.atan2(c.place.look[0] - p.x, c.place.look[1] - p.z); c.g.rotation.y = c.yaw;
   c.target = null; c.pending = null; c.pose = neutral(); c.anim = null; c.animT = 0; c.seatH = 0;
   c.bub = document.createElement('div'); c.bub.className = 'bubble';
+  c.thot = document.createElement('div'); c.thot.className = 'thought';
   c.tag = document.createElement('div'); c.tag.className = 'tag'; c.tag.style.background = c.color; c.tag.textContent = c.name;
-  bubbles.append(c.tag, c.bub);
+  bubbles.append(c.tag, c.thot, c.bub);
 }
 /* ---------- Mind: memory stream, reflection and learning (saved in this browser) ---------- */
 const trimTxt = (s, n) => (s = String(s || '').replace(/\s+/g, ' ').trim()).length > n ? s.slice(0, n - 1) + '…' : s;
@@ -2509,8 +2530,22 @@ function placeLabels() {
     const cx = Math.max(bw / 2 + 6, Math.min(w - bw / 2 - 6, bx));     // keep the bubble on screen; its tail still points at the head
     c.bub.style.setProperty('--tail', Math.max(-bw / 2 + 14, Math.min(bw / 2 - 14, bx - cx)) + 'px');
     c.bub.style.left = cx + 'px'; c.bub.style.top = Math.max(bh + 4, by) + 'px';
+    if (c.thot.classList.contains('on')) {   // the thought floats above the speech bubble (or above the head)
+      const tw = c.thot.offsetWidth || 0, th = c.thot.offsetHeight || 0, up = c.bub.classList.contains('on') ? bh + 26 : 22;
+      const tx = Math.max(tw / 2 + 6, Math.min(w - tw / 2 - 6, bx + (c.i ? 18 : -18)));
+      c.thot.style.setProperty('--tail', Math.max(-tw / 2 + 14, Math.min(tw / 2 - 14, bx - tx)) + 'px');
+      c.thot.style.left = tx + 'px'; c.thot.style.top = Math.max(th + 4, Math.max(bh + 4, by) - up) + 'px'; c.thot.style.visibility = behind ? 'hidden' : '';
+    }
     v3.set(c.g.position.x, -0.02, c.g.position.z); v3.project(cam);
     c.tx = (v3.x * .5 + .5) * w; c.ty = (-v3.y * .5 + .5) * h;
+  }
+  { // two thoughts never sit on top of each other: the higher one moves up out of the way
+    const [p, q] = chars;
+    if (p.thot.classList.contains('on') && q.thot.classList.contains('on')) {
+      const r = c => ({ l: parseFloat(c.thot.style.left) - c.thot.offsetWidth / 2, r: parseFloat(c.thot.style.left) + c.thot.offsetWidth / 2, t: parseFloat(c.thot.style.top) - c.thot.offsetHeight, b: parseFloat(c.thot.style.top) });
+      const A = r(p), B = r(q);
+      if (A.l < B.r && B.l < A.r && A.t < B.b && B.t < A.b) { const up = A.t <= B.t ? p : q, lo = up === p ? B : A; up.thot.style.top = Math.max(up.thot.offsetHeight + 2, lo.t - 8) + 'px'; }
+    }
   }
   const [a, b] = chars;
   if (Math.abs(a.tx - b.tx) < ((a.tag.offsetWidth + b.tag.offsetWidth) / 2 || 120) && Math.abs(a.ty - b.ty) < 24) { const lo = a.ty >= b.ty ? a : b; lo.ty = (lo === a ? b : a).ty + 24; }
@@ -2627,6 +2662,31 @@ function mouthTarget(c) {
   if (!ch) return 0;
   return 'aeiouy'.includes(ch) ? .7 + Math.random() * .3 : /[a-z]/.test(ch) ? .2 + Math.random() * .25 : .05;
 }
+// thoughts: what the robot decided and why, in plain English, shown as a thought bubble (and quietly in the chat)
+let thoughtsOn = store.get('thoughts', 'on') !== 'off';
+function think(c, text) {
+  text = String(text || '').replace(/\s+/g, ' ').trim(); if (!text || !thoughtsOn) return;
+  text = trimTxt(firstCap(text), 150);
+  if (c.lastThought === text) return; c.lastThought = text;
+  clearTimeout(c.thotT); c.thot.textContent = text; c.thot.classList.add('on');
+  c.thotT = setTimeout(() => c.thot.classList.remove('on'), 5000 + text.length * 45);
+  chatAdd('th', '', `💭 ${c.name}: ${text}`);
+}
+const myWords = t => String(t || '').replace(/\byour move\b/g, 'my move').replace(/\byour\b/g, 'my').replace(/\byou\b/g, 'I');
+const CURIOUS = ['I wonder what we could build next.', 'What would make this room more fun?', "I'd love to figure out how a flip-flop remembers things.", 'Could a machine sort the markers by colour?', 'I want to understand why that worked.', "Maybe a bigger machine, built from modules?", 'What did that book say about transistors?'];
+function thoughtFor(c, o, res, goal) {
+  if (!res) return '';
+  const parts = [];
+  if (res._fixes && res._fixes.length) parts.push(`Wait: ${res._fixes[0]}.`);
+  const asked = pendingFor(c).slice(-1)[0];
+  if (asked) parts.push(`${firstCap(visitorRef())} said "${trimTxt(asked.text, 50)}".`);
+  if (o.job && o.jobWhat) parts.push(`${o.name} is busy (${o.jobWhat}), so I'll do something else.`);
+  const pw = planWords(res, o.name);
+  if (pw !== 'stay where you are') parts.push(`I'll ${myWords(pw)}.`);
+  else if (!asked) parts.push(CURIOUS[(c.mind.turns + c.i * 3) % CURIOUS.length]);
+  if (goal) parts.push(`I want to ${myWords(goal)}.`);
+  return parts.join(' ');
+}
 function say(c, text) {
   clearTimeout(c.bubT); c.bub.classList.remove('thinking'); c.bub.textContent = text; c.bub.classList.add('on');
   c.bubT = setTimeout(() => c.bub.classList.remove('on'), 4000 + text.length * 60);
@@ -2691,6 +2751,7 @@ renderer.setAnimationLoop(() => {
   for (const c of chars) if (c.drawJob) stepDrawing(c, dt);
   if (makes.length) { try { updateMakes(dt); } catch (e) { console.warn(e); } }
   stepProps(dt);
+  if (PHYS.on) { try { physStep(dt); } catch (e) { console.warn(e); PHYS.on = false; logNote('Physics stopped after an error: ' + e.message); } }
   for (const c of chars) updateChar(c, dt, t);
 
   lampLight.intensity = 4 + Math.sin(t * 13) * 0.08;
@@ -2995,8 +3056,17 @@ async function faceTo(c, x, z) {
   await waitUntil(() => Math.abs(Math.atan2(Math.sin(c.yaw - c.g.rotation.y), Math.cos(c.yaw - c.g.rotation.y))) < .04, 1500);
   c.g.rotation.y = c.yaw;
 }
+// the room's work stations: one robot at a time; the other waits its turn (they share, they don't jostle)
+const STATIONS = ['computer', 'typewriter', 'workbench', 'workshop table'], stationOwner = {};
+function releaseStations(c, keep) { for (const k of Object.keys(stationOwner)) if (stationOwner[k] === c && k !== keep) delete stationOwner[k]; }
 async function walkTo(c, x, z, lx, lz, label) {
   const o = chars[1 - c.i];
+  releaseStations(c, label);
+  if (STATIONS.includes(label) && stationOwner[label] && stationOwner[label] !== c) {
+    const who = stationOwner[label]; chatAdd('ev', '', `⏳ ${c.name} waits for ${who.name} to finish at the ${label}`); say(c, `I'll wait for you at the ${label}, ${who.name}.`);
+    await waitUntil(() => !stationOwner[label] || stationOwner[label] === c, 90000);
+  }
+  if (STATIONS.includes(label)) stationOwner[label] = c;
   let tx = clamp(x, -4.7, 4.7), tz = clamp(z, -4.7, 4.7);
   if (Math.hypot(o.g.position.x - tx, o.g.position.z - tz) < .55) { const dx = lx - tx, dz = lz - tz, L = Math.hypot(dx, dz) || 1; tx += -dz / L * .6; tz += dx / L * .6; }
   c.place = { key: 'spot', label, look: [lx, lz], side: [1, 0], pos: [tx, tz] };
@@ -3149,7 +3219,7 @@ function stepProps(dt) {
         if (f.catcher && !f.catcher.hold[f.S] && Math.random() < .85) catchProp(p, f.catcher, f.S);
         else { p.vel = f.to.clone().sub(f.from).divideScalar(f.T).multiplyScalar(.4); p.vel.y = 0; }
       }
-    } else if (p.vel) {
+    } else if (p.vel && !PHYS.on) {
       p.vel.y -= 9.8 * dt; p.obj.position.addScaledVector(p.vel, dt);
       const P = p.obj.position; P.x = clamp(P.x, -4.8, 4.8); P.z = clamp(P.z, -4.8, 4.8);
       const g = halfH(p);
@@ -3465,7 +3535,7 @@ MOVE: <joint commands separated by commas, or none>
 HANDS: <grab THING | put THING on SURFACE | give THING to NAME | toss THING to NAME | drop THING | none>
 BOARD: <draw IDEAS | sketch TITLE: freehand points | write "TEXT" | erase mine or all | none, optionally with: in COLOUR, at top/bottom left/middle/right>
 COMPUTER: <computer command, or none>
-PROJECT: <write NUMBER | review NUMBER | start a KIND about TOPIC | none>
+PROJECT: <write NUMBER | review NUMBER | start a KIND about TOPIC | read the board | none>
 STUDY: <book NUMBER | none>
 MAKE: <design a THING | assemble THING onto THING (turned 90, flipped) and wire THING.PART to THING.PART | build plan NUMBER | burn a chip from THING | glue THING onto THING | none>${opt.plan ? '' : '\nSAY: <sentence>'}
 Places: ${PLACES.map(p => p.key).join(', ')}, stay.
@@ -3607,7 +3677,7 @@ function checkPlan(c, o, p) {
       else { fixes.push(`I'm not holding ${h.thing ? 'the ' + h.thing : 'anything'}`); p.hands = null; }
     }
   }
-  if (p.project && p.project.verb !== 'start') {
+  if (p.project && p.project.verb !== 'start' && p.project.verb !== 'board') {
     const pr = projects.find(x => x.id === p.project.id);
     if (!pr || pr.status !== 'active') { const w = dueWork(projects, c.name); fixes.push(`project #${p.project.id} isn't open on the board`); p.project = w; }
     else if (p.project.verb === 'review' && !pr.pages.length) { fixes.push(`project #${pr.id} has nothing to read yet`); p.project = pr.writers.includes(c.name) ? { verb: 'write', id: pr.id } : null; }
@@ -3615,6 +3685,7 @@ function checkPlan(c, o, p) {
   if (p.board && p.board.verb === 'erase' && p.board.scope === 'mine' && !boardItems.some(x => x.by === c.name)) { fixes.push("nothing of mine is on the whiteboard to erase"); p.board = null; }
   if (p.board && p.board.verb === 'sketch' && !(p.board.strokes || []).length) { p.board.verb = 'draw'; }
   if (fixes.length) {
+    p._fixes = fixes.slice();
     c.mind.fixes = (c.mind.fixes || 0) + fixes.length;
     window.__addDiag && window.__addDiag(`${c.name} corrected its plan: ${fixes.join('; ')}`);
     remember(c, 'result', `I caught a mistake in my plan: ${fixes.join('; ')}.`, { imp: 4 });
@@ -3801,7 +3872,14 @@ async function useComputer(c, q) {
 /* ---------- Drawings: schematics, part drawings, assembly diagrams and written plans, on the computer and on paper ---------- */
 let printouts = [];
 DB.get('printouts').then(v => { if (Array.isArray(v)) printouts = v.filter(x => x && x.kind && x.src != null).slice(-60); drawPaperTray(); }).catch(() => {});
-const savePrintouts = () => DB.set('printouts', printouts.slice(-60));
+const savePrintouts = () => DB.set('printouts', printouts.slice(-60).map(({ _thumb, ...x }) => x));
+// pin a printout to the project board (at most six; the oldest comes down to make room)
+function pinPrintout(pr, on, quiet) {
+  pr.pinned = !!on; if (on) pr.pinT = Date.now();
+  const up = printouts.filter(x => x.pinned && x !== pr).sort((a, b) => (a.pinT || 0) - (b.pinT || 0));
+  while (on && up.length >= 6) up.shift().pinned = false;
+  if (!quiet) { savePrintouts(); drawCork(); }
+}
 // role of a component on the page: power on the left, inputs, logic, drivers, outputs on the right
 const roleOf = c => { const t = c.type; return t === 'battery' || (t === 'switch' && c.main) ? 0 : ['switch', 'button', 'motion', 'sound', 'light', 'touch'].includes(t) ? 1 : compLib(c).chip && !['servo', 'tune'].includes(t) ? 2 : ['resistor', 'transistor', 'diode', 'capacitor'].includes(t) ? 3 : 4; };
 function schematicLayout(cir, W, H) {
@@ -3952,7 +4030,9 @@ async function printPaper(pr, who) {
   pr = { id: Date.now() + Math.floor(Math.random() * 1000), t: Date.now(), by: who || 'visitor', ...pr };
   ppLed.material.emissiveIntensity = 2.4;
   const a = audio(); if (a) { const n = a.createBufferSource(), buf = a.createBuffer(1, a.sampleRate * 1.6, a.sampleRate), dd = buf.getChannelData(0); for (let i = 0; i < dd.length; i++) dd[i] = (Math.random() * 2 - 1) * .12 * (Math.sin(i / a.sampleRate * 40) > 0 ? 1 : .4); n.buffer = buf; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; const pan = a.createPanner(); pan.panningModel = 'HRTF'; pan.refDistance = .5; if (pan.positionX) { pan.positionX.value = PP.x; pan.positionY.value = PP.y; pan.positionZ.value = PP.z; } const gn = a.createGain(); gn.gain.value = .5 * voiceVol; n.connect(f); f.connect(gn); gn.connect(pan); pan.connect(a.destination); n.start(); }
-  printouts.push(pr); if (printouts.length > 60) printouts.shift(); savePrintouts();
+  if (pr.pin || (pr.by !== 'visitor' && ['schematic', 'assembly', 'plan'].includes(pr.kind))) pinPrintout(pr, true, true);
+  delete pr.pin;
+  printouts.push(pr); if (printouts.length > 60) printouts.shift(); savePrintouts(); drawCork();
   ppSheet.visible = true; const x0 = PP.x + .02, x1 = PP.x + .24;
   for (let k = 0; k <= 30; k++) { ppSheet.position.x = x0 + (x1 - x0) * k / 30; if (k === 2) drawPaperTray(); await sleep(50); }
   ppLed.material.emissiveIntensity = .4;
@@ -3972,10 +4052,11 @@ function showPrintouts(sel) {
     if (!printouts.length) { b.append(el('p', 'hint', 'Nothing printed yet. Pip and Moss print schematics and part drawings at the computer when they design something, and assembly diagrams for their machines.')); return; }
     const big = el('div', ''); b.append(big);
     const show = pr => { big.innerHTML = ''; const cv = renderPrintout(pr); cv.style.cssText = 'width:100%;height:auto;border-radius:6px;box-shadow:0 2px 10px #0006;background:#fff'; big.append(el('p', 'hint', `${pr.title} · ${pr.kind} · by ${pr.by} · ${ago(pr.t)}`), cv);
-      const bt = el('div', 'btns'), sv = el('button', '', 'Save as picture'), del = el('button', '', 'Delete'); sv.type = del.type = 'button';
+      const bt = el('div', 'btns'), sv = el('button', '', 'Save as picture'), del = el('button', '', 'Delete'), pn = el('button', '', pr.pinned ? 'Unpin from the project board' : 'Pin to the project board'); sv.type = del.type = pn.type = 'button';
+      pn.onclick = () => { pinPrintout(pr, !pr.pinned); pn.textContent = pr.pinned ? 'Unpin from the project board' : 'Pin to the project board'; toast(pr.pinned ? 'Pinned to the project board' : 'Taken down'); };
       sv.onclick = () => cv.toBlob(bl => saveFile(`${pr.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${pr.kind}.png`, bl).then(ok => { if (ok && !FILES) toast('Saved'); }), 'image/png');
-      del.onclick = () => { printouts = printouts.filter(x => x !== pr); savePrintouts(); drawPaperTray(); showPrintouts(); };
-      bt.append(sv, del); big.append(bt); };
+      del.onclick = () => { printouts = printouts.filter(x => x !== pr); savePrintouts(); drawPaperTray(); drawCork(); showPrintouts(); };
+      bt.append(pn, sv, del); big.append(bt); };
     const list = el('div', 'mbtns'); for (const pr of printouts.slice().reverse()) { const x = el('button', '', `${pr.kind === 'schematic' ? '⚡' : pr.kind === 'parts' ? '📐' : pr.kind === 'assembly' ? '🔩' : '📝'} ${trimTxt(pr.title, 22)}`); x.type = 'button'; x.onclick = () => show(pr); list.append(x); }
     b.append(list); show(sel || printouts[printouts.length - 1]);
   });
@@ -4191,7 +4272,10 @@ const pauseBtn = $('#pause');
 async function loop() {
   if (busy) return; busy = true;
   while (running) {
-    const c = nextSpeaker(chars[turn % 2]), o = chars[1 - c.i];
+    let c = nextSpeaker(chars[turn % 2]), o = chars[1 - c.i];
+    // a robot busy with a long job (printing, studying, writing, designing) keeps at it; the other one takes the turn
+    if (c.job && !o.job) { c = o; o = chars[1 - c.i]; }
+    if (c.job) { await Promise.race([c.job, o.job || c.job, sleep(4000)]); continue; }
     if (c.prefetch && pendingFor(c).some(m => m.t > (c.prefetchT || 0))) c.prefetch = null;   // you said something new since it started thinking
     if (!c.prefetch) {
       try { c.lastSeen = perceive(c, o); noteSeen(c, o); } catch (e) { console.warn(e); c.lastSeen = null; }
@@ -4218,6 +4302,7 @@ async function loop() {
     if (mode === 'ai' && res && !res.scripted && !res.project && !pendingFor(c).length) {
       const pace = store.get('pjPace', 'alt');
       if (pace === 'focus' || (pace === 'alt' && !c.lastWorked)) { const w = dueWork(projects, c.name); if (w) res.project = w; }
+      if (!res.project && !res.make && !res.study && !res.computer && !res.hands && !res.board && Math.random() < .65) { const pw = planWork(c); if (pw) res.make = { plan: pw }; }
     }
     if (res && res.project && mode !== 'ai') res.project = null;
     if (res && res.music && res.project) res.project = null;
@@ -4226,17 +4311,20 @@ async function loop() {
     if (mode === 'ai' && res && !res.scripted && !res.project && !res.music && !res.study && !res.hands && !res.board && !res.computer && !pendingFor(c).length && library.length) {
       const sp = store.get('studyPace', 'some'); if (sp !== 'free' && Math.random() < (sp === 'often' ? .3 : .1)) res.study = {};
     }
+    const goalNow = c.drive && c.drive.goal;
     if (res && !res.scripted) { try { applyDrive(c, o, res); } catch (e) { console.warn(e); } }
     if (res && res.study && (res.music || res.project)) res.study = null;
     if (res && res.make && (res.music || res.project || res.study)) res.make = null;
     if (res && !res.scripted) { try { checkPlan(c, o, res); } catch (e) { console.warn(e); } }
     if (res && mode === 'ai') { try { guardSay(c, o, res); } catch (e) { console.warn(e); } }
+    if (res && mode === 'ai') { try { think(c, thoughtFor(c, o, res, res.driveSay ? goalNow : null)); } catch (e) { console.warn(e); } }
     c.lastWorked = !!(res && res.project);
+    if (res && res.hands && /give|toss/.test(res.hands.verb || '') && o.job) res.hands = null;   // the other one is busy: don't throw things at them
     for (const m of pendingFor(c)) m.done[c.name] = true;
     apply(c, res); turn = c.i + 1;
     if (mode === 'ai') { try { noteActivity(c, o, res); } catch (e) { console.warn(e); } }
     // phone-processor minds are slow: let the other robot start thinking now, while this one walks, acts and talks
-    if (mode === 'ai' && running && o.engine && (o.backend === 'cpu' || o.backend === 'native') && !cloudReady() && !o.prefetch) {
+    if (mode === 'ai' && running && !o.job && o.engine && (o.backend === 'cpu' || o.backend === 'native') && !cloudReady() && !o.prefetch) {
       try { o.lastSeen = perceive(o, c); noteSeen(o, c); } catch (e) { o.lastSeen = null; }
       o.lastRecall = null; o.mind.turns++; thinking(o, true);
       o.prefetchT = Date.now(); o.prefetch = aiDecide(o, c); o.prefetch.catch(() => {});
@@ -4247,12 +4335,21 @@ async function loop() {
     const report = msg => { if (!msg) return; transcript.push({ who: 'Room', text: msg }); if (transcript.length > 30) transcript.shift(); logNote(msg); };
     if (res && res.hands) { try { const m = await doHands(c, o, res.hands); report(m); noteResult(c, o, `${res.hands.verb}:${res.hands.thing || '-'}`, m); markTried(c, o, 'things', m); } catch (e) { console.error(e); report(`${c.name} fumbled (${e.message}).`); } }
     if (res && res.board) { try { const m = await doBoard(c, o, res.board); report(m); noteResult(c, o, `${res.board.verb}:-`, m); markTried(c, o, 'whiteboard', m); } catch (e) { console.error(e); report(`${c.name} couldn't use the whiteboard (${e.message}).`); } }
-    if (res && res.computer && running) { if (res.computer.cmd === 'schematic') { try { report(await doCAD(c, o, res.computer)); } catch (e) { console.error(e); } } else await useComputer(c, res.computer); markTried(c, o, 'computer'); await sleep(1500); }
-    if (res && res.make && running) { try { const m = await doMake(c, o, res.make); report(m); markTried(c, o, res.make.glue ? 'glue' : 'printer', m); } catch (e) { console.error(e); report(`${c.name} couldn't use the 3D printer (${e.message}).`); } }
-    if (res && res.study && running) { try { const m = await doStudy(c, o, res.study); report(m); markTried(c, o, 'shelf', m); } catch (e) { console.error(e); report(`${c.name} couldn't study (${e.message}).`); } }
-    if (res && res.music && running) { try { const m = await doMusic(c, o, res.music); report(m); markTried(c, o, 'things', m); } catch (e) { console.error(e); report(`${c.name} couldn't play the console (${e.message}).`); } }
-    if (res && res.project && running) { try { const m = await doProject(c, o, res.project); report(m); markTried(c, o, 'typewriter', m); } catch (e) { console.error(e); report(`${c.name} couldn't work on the project (${e.message}).`); } }
-    if (c.mind.impSince >= 45 && running && mindsReady) await reflect(c, o);
+    // long work runs as this robot's job: the loop moves on, so both robots can be busy with different things at once
+    const work = async () => {
+      if (res && res.computer && running) { if (res.computer.cmd === 'schematic') { try { report(await doCAD(c, o, res.computer)); } catch (e) { console.error(e); } } else await useComputer(c, res.computer); markTried(c, o, 'computer'); await sleep(1500); }
+      if (res && res.make && running) { try { const m = await doMake(c, o, res.make); report(m); markTried(c, o, res.make.glue ? 'glue' : 'printer', m); } catch (e) { console.error(e); report(`${c.name} couldn't use the 3D printer (${e.message}).`); } }
+      if (res && res.study && running) { try { const m = await doStudy(c, o, res.study); report(m); markTried(c, o, 'shelf', m); } catch (e) { console.error(e); report(`${c.name} couldn't study (${e.message}).`); } }
+      if (res && res.music && running) { try { const m = await doMusic(c, o, res.music); report(m); markTried(c, o, 'things', m); } catch (e) { console.error(e); report(`${c.name} couldn't play the console (${e.message}).`); } }
+      if (res && res.project && running) { try { const m = await doProject(c, o, res.project); report(m); markTried(c, o, 'typewriter', m); } catch (e) { console.error(e); report(`${c.name} couldn't work on the project (${e.message}).`); } }
+    };
+    const longWork = res && running && (res.computer || res.make || res.study || res.project);
+    if (longWork && mode === 'ai') {
+      c.jobWhat = myWords(planWords({ computer: res.computer, make: res.make, study: res.study, project: res.project }, o.name)).replace(/\bI\b/g, c.name);
+      c.job = work().catch(e => console.error(e)).finally(() => { c.job = null; c.jobWhat = ''; releaseStations(c); });
+      await sleep(600);
+    } else { await work(); releaseStations(c); }
+    if (c.mind.impSince >= 45 && running && mindsReady && !c.job) await reflect(c, o);
   }
   busy = false;
 }
@@ -4377,7 +4474,32 @@ function reviewPrompt(c, p) {
   const user = `Project #${p.id}: "${p.title}".${p.brief ? ` It's about: ${p.brief}.` : ''}\n${isShort(p) ? 'The latest version' : `Page ${p.pages.length}`} by ${last.by}:\n${trimTxt(last.text, cpu ? 500 : 1500)}\n\nGive ONE kind, specific note (under 30 words) that would make the ${isShort(p) ? 'next version' : 'next page'} better. Then on a new line write VERDICT: more, or VERDICT: done if the ${p.kind} feels finished.`;
   return { sys, user, max: cpu ? 70 : 90 };
 }
+// reading the project board: typed plans and pinned printouts, to remember plans (and what step they are on)
+async function readBoard(c, o, focusId) {
+  await walkTo(c, -4.15, 4.3 + (c.i ? .3 : -.3), -5, 4.35, 'project board');
+  buildPose(c, { pose: POSES.think ? 'think' : null }); await sleep(1600);
+  const plans = projects.filter(p => p.status === 'active' && isPlan(p) && p.pages.length && (!focusId || p.id === focusId)).slice(0, 4);
+  const pins = printouts.filter(x => x.pinned).slice(-6), seen = [];
+  c.mind.planRead = c.mind.planRead || {};
+  for (const p of plans) {
+    const st = planSteps(p.pages[p.pages.length - 1].text), purpose = (p.pages[p.pages.length - 1].text.match(/PURPOSE\s*[:.-]\s*(.+)/i) || [])[1];
+    const built = st.modules.filter(mod => makes.some(m => m.name.toLowerCase().includes(mod.name.toLowerCase()) || mod.name.toLowerCase().includes(m.name.toLowerCase())));
+    const txt = `Plan #${p.id} "${p.title}" on the project board${purpose ? `: ${trimTxt(purpose, 80)}` : ''}.${st.modules.length ? ` Modules: ${st.modules.map(m => m.name).join(', ')} (built so far: ${built.map(m => m.name).join(', ') || 'none'}).` : ''}${st.assemble.length ? ` Then assemble: ${st.assemble.map(a => `${a.b} onto ${a.a}`).join('; ')}.` : ''}${st.design ? ` It is a circuit design called ${st.design.name}.` : ''}`;
+    remember(c, 'saw', txt, { imp: 6 }); learnKnow(c, txt, `plan: ${p.title}`, 6); seen.push(`plan #${p.id}`);
+    c.mind.planRead[p.id] = p.pages.length;
+  }
+  for (const pr of pins) {
+    let d = null; try { d = pr.src && pr.kind !== 'plan' ? parseDesign(pr.src) : null; } catch (e) { }
+    const txt = pr.kind === 'plan' ? `A typed plan pinned on the board: "${pr.title}": ${trimTxt(String(pr.src).replace(/\s+/g, ' '), 160)}` : `A ${pr.kind === 'schematic' ? 'schematic' : pr.kind === 'assembly' ? 'assembly diagram' : 'part drawing'} of "${pr.title}" pinned on the board${d ? `: parts ${d.parts.map(q => q.id + ' (' + q.type + ')').slice(0, 10).join(', ')}` : ''}.`;
+    remember(c, 'saw', txt, { imp: 5 }); seen.push(`the ${pr.kind} of ${pr.title}`);
+  }
+  if (!seen.length) return `${c.name} looked over the project board, but there are no plans or drawings pinned up yet.`;
+  think(c, `So that's where we are: ${seen.slice(0, 3).join(', ')}.`);
+  markTried(c, o, 'typewriter', 'read the board');
+  return `${c.name} read the project board to remember the plans: ${seen.slice(0, 4).join(', ')}${seen.length > 4 ? ' and more' : ''}.`;
+}
 async function doProject(c, o, pj) {
+  if (pj.verb === 'board') return readBoard(c, o);
   if (pj.verb === 'start') {
     if (projects.filter(x => x.status === 'active').length >= 6) return `${c.name} wanted to start a new ${pj.kind}, but the project board is full.`;
     const p0 = createProject({ kind: pj.kind, brief: pj.brief, by: c.name, writers: [c.name], editor: o.name });
@@ -4595,7 +4717,7 @@ DB.get('chips').then(v => { if (v && typeof v === 'object') for (const [k, c] of
 const saveChips = () => DB.set('chips', chipLib);
 const CELLS_MAX = 48;
 function drawCells() { const g = cellCv.getContext('2d'); g.fillStyle = '#f2cf3a'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#1d1b18'; g.font = 'bold 26px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(`BATTERIES  ${cells}`, 128, 42); cellTex.needsUpdate = true; cellsMesh.count = cellTops.count = cells; }
-function saveMakes() { clearTimeout(makeSaveT); renderWorkshop(); makeSaveT = setTimeout(() => DB.set('makes', makes.map(m => ({ id: m.id, name: m.name, design: m.design, by: m.by, idea: m.idea || '', t: m.t, switches: m.switches || {}, cells: m.cells || 0, ...(m.away ? { away: m.away } : {}), ...(m.sc ? { sc: m.sc } : {}), ...(m.mute ? { mute: true } : {}), ...(m.muteParts && Object.keys(m.muteParts).length ? { muteParts: m.muteParts } : {}), ...(m.modules ? { modules: m.modules, machine: true } : {}) }))), 400); }
+function saveMakes(quiet) { clearTimeout(makeSaveT); if (!quiet) renderWorkshop(); makeSaveT = setTimeout(() => DB.set('makes', makes.map(m => ({ id: m.id, name: m.name, design: m.design, by: m.by, idea: m.idea || '', t: m.t, switches: m.switches || {}, cells: m.cells || 0, ...(m.away ? { away: m.away } : {}), ...(m.sc ? { sc: m.sc } : {}), ...(m.mute ? { mute: true } : {}), ...(m.muteParts && Object.keys(m.muteParts).length ? { muteParts: m.muteParts } : {}), ...(m.modules ? { modules: m.modules, machine: true } : {}) }))), 400); }
 const cm = v => v / 100;
 // turn a design into a 3D object; returns { group, mats, parts: {id: {mesh, pivot, part}}, h }
 function buildMake(d, cir) {
@@ -4726,7 +4848,7 @@ function placeMake(m) {
   if (printing && printing.m === m) { m.wrap.visible = true; m.group.scale.setScalar(m.built.fit); m.group.position.set(0, 0, 0); m.wrap.position.set(PRN.x, PRN.y0 + .072, PRN.z); return; }
   const P = m.prop;
   if (P && (P.holder || P.flight || P.vel)) { m.wrap.visible = true; return; }   // in a hand or in the air
-  if (m.away) { m.wrap.visible = true; const H = fitProp(m, m.sc || SLOT_SCALE(m, 0)); m.wrap.position.set(m.away.x, m.away.y, m.away.z); P && (P.surf = m.away.surf || 'floor'); return; }
+  if (m.away) { m.wrap.visible = true; const H = fitProp(m, m.sc || SLOT_SCALE(m, 0)); m.wrap.position.set(m.away.x, m.away.y, m.away.z); if (Array.isArray(m.away.q) && m.away.q.length === 4) m.wrap.quaternion.fromArray(m.away.q); P && (P.surf = m.away.surf || 'floor'); return; }
   const shown = makes.filter(x => x.group && x.wrap && !(printing && printing.m === x) && !x.away && !(x.prop && (x.prop.holder || x.prop.flight || x.prop.vel))).slice(-6).reverse(), k = shown.indexOf(m);
   if (k < 0) { m.wrap.visible = false; return; }
   m.wrap.visible = true;
@@ -4743,13 +4865,178 @@ function syncMakeSpots() {
     if (P.surf === 'bench' && !m.away) continue;
     if (P.surf === 'bench' && m.away) { m.away = null; changed = true; continue; }
     if (!m.slot || Math.hypot(wp.x - m.slot[0], wp.y - m.slot[1], wp.z - m.slot[2]) > .05) {
-      const a = { x: +wp.x.toFixed(3), y: +wp.y.toFixed(3), z: +wp.z.toFixed(3), surf: P.surf || 'floor' };
+      const a = { x: +wp.x.toFixed(3), y: +wp.y.toFixed(3), z: +wp.z.toFixed(3), surf: P.surf || 'floor', ...(PHYS.on ? { q: m.wrap.quaternion.toArray().map(v => +v.toFixed(4)) } : {}) };
       if (!m.away || Math.hypot(a.x - m.away.x, a.y - m.away.y, a.z - m.away.z) > .01) { m.away = a; changed = true; }
     }
   }
   if (changed) { layoutMakes(); saveMakes(); }
 }
-setInterval(() => { try { syncMakeSpots(); } catch (e) { console.warn(e); } }, 1500);
+setInterval(() => { try { if (PHYS.on) { if (PHYS.dirty) { PHYS.dirty = false; saveMakes(true); } } else syncMakeSpots(); } catch (e) { console.warn(e); } }, 1500);
+/* ---------- Physics: gravity, collisions, weight and grip from each material (cannon-es, loaded from the CDN) ---------- */
+// Everything you can pick up, and everything the robots print, is a real rigid body. The room's furniture is solid.
+// The robots are solid too (they push things as they walk) but stay animated, not ragdolls.
+// Printed machines get their real centre of mass from their parts and materials, so a top-heavy machine tips;
+// a motor that turns wheels drives the machine along whatever it is standing on.
+const PHYS_MAT = {   // density g/cm³ (solid), sliding friction, bounciness
+  plastic: [1.24, .4, .3], wood: [1.15, .5, .25], glass: [2.5, .2, .15], copper: [8.9, .35, .2], steel: [7.85, .3, .2], aluminium: [2.7, .35, .2],
+  rubber: [1.2, .95, .7], ceramic: [2.4, .4, .1], carbon: [1.6, .35, .2], resin: [1.15, .3, .25], silicone: [1.1, .9, .5], magnet: [3.2, .4, .15]
+};
+const PROP_PHYS = { mug: [.3, .4, .1], ball: [.35, .6, .72], book: [.45, .5, .1], box: [1.1, .55, .1], eraser: [.05, .7, .2] };   // kg, friction, bounce
+const PHYS = { on: false, C: null, world: null, bodies: new Map(), robots: [], acc: 0, failed: false, mats: new Map() };
+let physWanted = store.get('physics', 'on') !== 'off';
+function physMat(fr, re) {
+  const k = fr.toFixed(2) + '/' + re.toFixed(2); if (PHYS.mats.has(k)) return PHYS.mats.get(k);
+  const m = new PHYS.C.Material(k); m.friction = fr; m.restitution = re; PHYS.mats.set(k, m); return m;
+}
+async function initPhysics() {
+  if (PHYS.on || PHYS.failed || !physWanted) return;
+  let C;
+  try { C = await import('https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js'); }
+  catch (e) { PHYS.failed = true; console.warn(e); logNote('Physics could not load (offline?), so things in the room stay where they are put.'); return; }
+  PHYS.C = C;
+  const w = new C.World({ gravity: new C.Vec3(0, -9.82, 0), allowSleep: true });
+  w.broadphase = new C.SAPBroadphase(w); w.solver.iterations = 8; w.defaultContactMaterial.friction = .45; w.defaultContactMaterial.restitution = .15;
+  PHYS.world = w;
+  // the room: floor, walls, and a solid box for every piece of furniture
+  const stat = (hx, hy, hz, x, y, z, fr = .5) => { const b = new C.Body({ mass: 0, material: physMat(fr, .1) }); b.addShape(new C.Box(new C.Vec3(hx, hy, hz))); b.position.set(x, y, z); w.addBody(b); return b; };
+  stat(6, .5, 6, 0, -.5, 0, .6);
+  stat(.5, 3, 6, -5.5, 3, 0); stat(.5, 3, 6, 5.5, 3, 0); stat(6, 3, .5, 0, 3, -5.5); stat(6, 3, .5, 0, 3, 5.5);
+  const bb = new THREE.Box3(), sz = new THREE.Vector3(), ce = new THREE.Vector3(); let n = 0;
+  scene.updateMatrixWorld(true);
+  scene.traverse(o => {
+    if (!o.isMesh || !o.geometry || !/Box|Cylinder/.test(o.geometry.type) || (o.material && o.material.visible === false)) return;
+    for (let r = o; r; r = r.parent) if (r.userData && (r.userData.robot || r.userData.prop || r.userData.noPhys || r.userData.make) || r === shelfGroup || (makes.some(m => m.wrap === r || m.group === r))) return;
+    bb.setFromObject(o); bb.getSize(sz); bb.getCenter(ce);
+    if (bb.max.y < .02 || sz.x * sz.y * sz.z < 2e-6 || Math.max(sz.x, sz.z) > 9) return;
+    stat(Math.max(sz.x / 2, .004), Math.max(sz.y / 2, .004), Math.max(sz.z / 2, .004), ce.x, ce.y, ce.z); n++;
+  });
+  // the robots: solid but moved by their animation (kinematic)
+  for (const c of chars) { const b = new C.Body({ mass: 0, type: C.Body.KINEMATIC, material: physMat(.3, .05) }); b.addShape(new C.Box(new C.Vec3(.17, .55, .13)), new C.Vec3(0, .55, 0)); b.position.set(c.g.position.x, 0, c.g.position.z); w.addBody(b); PHYS.robots.push({ c, b, last: c.g.position.clone() }); }
+  PHYS.on = true; console.log(`physics on: ${n} furniture pieces`);
+}
+// a rigid body for a prop, or a compound body for a printed thing (one box per part, real centre of mass)
+const _pq = new THREE.Quaternion(), _pv = new THREE.Vector3(), _pv2 = new THREE.Vector3(), _pbox = new THREE.Box3();
+function physBodyFor(p) {
+  const C = PHYS.C, s = p.def.shape, m = p.make;
+  let b, com = new THREE.Vector3();
+  if (m) {
+    if (!m.built || !m.group) return null;
+    // measure every part in the thing's own frame, as it is scaled right now
+    const save = { p: m.wrap.position.clone(), q: m.wrap.quaternion.clone(), par: m.wrap.parent };
+    scene.attach(m.wrap); m.wrap.position.set(0, 0, 0); m.wrap.quaternion.identity(); m.wrap.updateMatrixWorld(true);
+    const parts = [];
+    for (const P of Object.values(m.built.parts)) {
+      if (!P.mesh) continue; _pbox.setFromObject(P.mesh); if (_pbox.isEmpty()) continue;
+      const size = _pbox.getSize(new THREE.Vector3()), c = _pbox.getCenter(new THREE.Vector3());
+      if (size.x * size.y * size.z < 1e-8) continue;
+      const pm = PHYS_MAT[P.part.mat] || PHYS_MAT[P.part.type === 'wheel' ? 'rubber' : 'plastic'];
+      const fill = ['battery', 'motor', 'servo'].includes(P.part.type) ? 1 : .45;   // printed parts are mostly infill
+      parts.push({ size, c, kg: Math.max(.003, pm[0] * 1000 * size.x * size.y * size.z * fill), fr: pm[1], re: pm[2], wheel: P.part.type === 'wheel' });
+    }
+    if (save.par && save.par !== scene) save.par.attach(m.wrap); m.wrap.position.copy(save.p); m.wrap.quaternion.copy(save.q); m.wrap.updateMatrixWorld(true);
+    if (!parts.length) return null;
+    parts.sort((a, b) => b.kg - a.kg); const use = parts.slice(0, 24);
+    let kg = 0; for (const q of parts) { kg += q.kg; com.addScaledVector(q.c, q.kg); } com.divideScalar(kg);
+    const fr = use.some(q => q.wheel) ? .9 : use[0].fr, re = use[0].re;
+    b = new C.Body({ mass: Math.max(.02, kg), material: physMat(fr, re), angularDamping: .3, linearDamping: .05 });
+    for (const q of use) b.addShape(new C.Box(new C.Vec3(Math.max(q.size.x / 2, .002), Math.max(q.size.y / 2, .002), Math.max(q.size.z / 2, .002))), new C.Vec3(q.c.x - com.x, q.c.y - com.y, q.c.z - com.z));
+    b.userData = { key: m.sc + ':' + m.design.length, wheels: parts.some(q => q.wheel) };
+  } else {
+    const pp = PROP_PHYS[p.id] || [.03, .6, .2];
+    b = new C.Body({ mass: pp[0], material: physMat(pp[1], pp[2]), angularDamping: p.id === 'ball' ? .15 : .35, linearDamping: p.id === 'ball' ? .08 : .05 });
+    if (s.t === 'sph') b.addShape(new C.Sphere(s.r));
+    else if (s.t === 'cyl') b.addShape(new C.Cylinder(s.r, s.r, s.h, 12));
+    else if (s.t === 'cylz') b.addShape(new C.Cylinder(s.r, s.r, s.h, 8), new C.Vec3(0, 0, 0), new C.Quaternion().setFromAxisAngle(new C.Vec3(1, 0, 0), Math.PI / 2));
+    else b.addShape(new C.Box(new C.Vec3(s.w / 2, s.h / 2, s.d / 2)));
+    b.userData = { key: 'prop' };
+  }
+  b.sleepSpeedLimit = .04; b.sleepTimeLimit = .6;
+  return { b, com, last: new THREE.Vector3(), lastQ: new THREE.Quaternion(), vel: new THREE.Vector3(), prev: null, inWorld: false };
+}
+// is something solid under this body? (from this step's contacts)
+function physGrounded(b) {
+  for (const ce of PHYS.world.contacts) { if (ce.bi === b && ce.ni.y < -.5) return true; if (ce.bj === b && ce.ni.y > .5) return true; }
+  return false;
+}
+// which surface a resting thing is on, for the robots' descriptions
+function surfUnder(x, y, z) {
+  let best = null, bd = .07;
+  for (const [k, s] of Object.entries(SURF)) { if (!s.c) continue; const d = Math.abs(s.y - y); if (d < bd && Math.abs(x - s.c[0]) < s.e[0] + .45 && Math.abs(z - s.c[1]) < s.e[1] + .45) { bd = d; best = k; } }
+  return best || (y < .12 ? 'floor' : null);
+}
+function physStep(dt) {
+  if (!PHYS.on) return;
+  const C = PHYS.C, w = PHYS.world;
+  // robots: follow their animation, moving with their walking speed so they shove things they bump into
+  for (const r of PHYS.robots) { const g = r.c.g.position; r.b.velocity.set((g.x - r.last.x) / Math.max(dt, 1e-3), 0, (g.z - r.last.z) / Math.max(dt, 1e-3)); r.b.position.set(g.x, 0, g.z); r.b.quaternion.setFromAxisAngle(new C.Vec3(0, 1, 0), r.c.yaw || 0); r.last.copy(g); }
+  // which things should be solid right now
+  const live = new Set();
+  for (const p of PROPS) {
+    const m = p.make, o = p.obj;
+    if (!o || !o.parent) continue;
+    if (m && (!m.wrap || !m.wrap.visible || (printing && printing.m === m))) continue;
+    live.add(p);
+    let e = PHYS.bodies.get(p);
+    if (m && e && e.b.userData.key !== m.sc + ':' + m.design.length) { if (e.inWorld) w.removeBody(e.b); PHYS.bodies.delete(p); e = null; }   // it was rescaled or rebuilt
+    if (!e) { e = physBodyFor(p); if (!e) continue; PHYS.bodies.set(p, e); e.last.set(1e9, 0, 0); }
+    o.updateMatrixWorld(true); o.getWorldPosition(_pv); o.getWorldQuaternion(_pq);
+    const held = !!(p.holder || p.flight);
+    if (held) {
+      // in a hand or flying along a throw: not solid; remember how fast it moves so letting go keeps that speed
+      if (e.inWorld) { w.removeBody(e.b); e.inWorld = false; }
+      if (e.prev) e.vel.copy(_pv).sub(e.prev).divideScalar(Math.max(dt, 1e-3)); e.prev = (e.prev || new THREE.Vector3()).copy(_pv);
+      continue;
+    }
+    const centre = _pv2.copy(e.com).applyQuaternion(_pq).add(_pv);
+    if (!e.inWorld) {   // just let go of, just placed, or new
+      e.b.position.set(centre.x, centre.y, centre.z); e.b.quaternion.set(_pq.x, _pq.y, _pq.z, _pq.w);
+      const v = p.vel || (e.prev ? e.vel.clone().multiplyScalar(.8) : new THREE.Vector3());
+      e.b.velocity.set(v.x, v.y, v.z); e.b.angularVelocity.set(0, 0, 0); p.vel = null; e.prev = null;
+      w.addBody(e.b); e.inWorld = true; e.b.wakeUp(); e.last.copy(_pv); e.lastQ.copy(_pq); continue;
+    }
+    // moved by the room's own code (put down on a surface, laid out on the workbench, loaded): jump there
+    if (_pv.distanceToSquared(e.last) > 1e-6 || Math.abs(_pq.dot(e.lastQ)) < .99999) { e.b.position.set(centre.x, centre.y, centre.z); e.b.quaternion.set(_pq.x, _pq.y, _pq.z, _pq.w); e.b.velocity.set(0, 0, 0); e.b.angularVelocity.set(0, 0, 0); e.b.wakeUp(); }
+    if (p.vel) { e.b.velocity.set(p.vel.x, p.vel.y, p.vel.z); p.vel = null; e.b.wakeUp(); }
+  }
+  for (const [p, e] of PHYS.bodies) if (!live.has(p)) { if (e.inWorld) w.removeBody(e.b); if (!PROPS.includes(p)) PHYS.bodies.delete(p); else e.inWorld = false; }
+  // machines with motors on their wheels drive along whatever they stand on
+  for (const m of makes) {
+    const e = m.prop && PHYS.bodies.get(m.prop); if (!e || !e.inWorld || !e.b.userData.wheels || !m.sim) continue;
+    let dir = 0; for (const [id, P] of Object.entries(m.built.parts)) if (P.part.type === 'motor' && m.sim.on[id] && P.pivot.children.some(ch => ch !== P.mesh && Math.abs(ch.position.x) > Math.abs(ch.position.y))) dir = m.sim.dir[id] || 1;
+    const up = e.b.quaternion.vmult(new C.Vec3(0, 1, 0)), rolling = dir && up.y > .75 && physGrounded(e.b);   // not tipped over, wheels on the ground
+    if (!e.mat0) e.mat0 = e.b.material;
+    if (!rolling) { if (e.b.material !== e.mat0) e.b.material = e.mat0; continue; }
+    // wheels roll forward freely but grip sideways: the motor sets the forward speed, sideways sliding dies away
+    e.b.material = physMat(0, .1);   // (cannon applies friction once per contact point, so rolling has none and the motor sets the speed)
+    const f = e.b.quaternion.vmult(new C.Vec3(0, 0, dir)), sp = .12 * Math.max(.4, (m.sc || .3) / .3) + .04, v = e.b.velocity, now = v.dot(f);
+    const side = new C.Vec3(v.x - f.x * now, 0, v.z - f.z * now), nf = now + (sp - now) * Math.min(1, dt * 4);
+    v.x = f.x * nf + side.x * .85; v.z = f.z * nf + side.z * .85; e.b.wakeUp();
+  }
+  PHYS.acc = Math.min(PHYS.acc + dt, 1 / 20);
+  while (PHYS.acc >= 1 / 60) { w.step(1 / 60); PHYS.acc -= 1 / 60; }
+  // move the 3D objects to where their bodies are
+  for (const [p, e] of PHYS.bodies) {
+    if (!e.inWorld || e.b.sleepState === C.Body.SLEEPING && e.slept) continue;
+    const o = p.obj, q = e.b.quaternion; _pq.set(q.x, q.y, q.z, q.w);
+    const pos = _pv.copy(e.com).applyQuaternion(_pq).negate().add(_pv2.set(e.b.position.x, e.b.position.y, e.b.position.z));
+    if (pos.y < -1 || Math.abs(pos.x) > 6 || Math.abs(pos.z) > 6) { pos.set(clamp(pos.x, -4.5, 4.5), 1, clamp(pos.z, -4.5, 4.5)); e.b.position.set(pos.x, pos.y, pos.z); e.b.velocity.set(0, 0, 0); }   // never lost through a wall
+    o.position.copy(pos); o.quaternion.copy(_pq); o.updateMatrixWorld(true);
+    e.last.copy(pos); e.lastQ.copy(_pq);
+    e.slept = e.b.sleepState === C.Body.SLEEPING;
+    { const slow = e.b.sleepState !== C.Body.AWAKE || e.b.velocity.lengthSquared() < .0004;
+      { const bottom = pos.y - (p.make ? (p.def.shape.h / 2) : halfH(p)), su = surfUnder(pos.x, bottom, pos.z); if (su) p.surf = su; else if (!slow) p.surf = null; }
+      const m = p.make;
+      // a printed thing that physics has moved remembers where it is now, so laying out the workbench never yanks it back
+      if (m && (!m.away ? (!m.slot || Math.hypot(pos.x - m.slot[0], pos.y - m.slot[1], pos.z - m.slot[2]) > .02) : Math.hypot(pos.x - m.away.x, pos.y - m.away.y, pos.z - m.away.z) > .02 || (m.away.q && Math.abs(_pq.dot(_pq.clone().fromArray(m.away.q))) < .9999)))
+        { m.away = { x: +pos.x.toFixed(3), y: +pos.y.toFixed(3), z: +pos.z.toFixed(3), surf: p.surf || 'floor', q: _pq.toArray().map(v => +v.toFixed(4)) }; PHYS.dirty = true; }
+    }
+  }
+}
+function setPhysics(on) {
+  physWanted = on; store.set('physics', on ? 'on' : 'off');
+  if (on) { if (!PHYS.on && !PHYS.world) initPhysics(); else PHYS.on = !!PHYS.world; }
+  else { PHYS.on = false; for (const [p, e] of PHYS.bodies) { if (e.inWorld) PHYS.world.removeBody(e.b); e.inWorld = false; } layoutMakes(); }
+}
 async function loadMakes() {
   const got = await DB.get('makes'); makes = Array.isArray(got) ? got.filter(m => m && m.design).slice(-24) : [];
   const c = await DB.get('cells'); cells = Number.isFinite(c) && (await DB.get('cellsV')) === 2 ? Math.max(0, Math.min(CELLS_MAX, c)) : CELLS_MAX; DB.set('cellsV', 2);
@@ -4766,7 +5053,7 @@ async function glueMakes(a, b, place, who, c) {
   if (glue < 1) return 'the super glue has run out';
   for (const x of [a, b]) if (x.prop && x.prop.holder) return `${x.prop.holder.c.name} is holding the ${x.name}; put it down first`;
   const da = parseDesign(a.design), db = parseDesign(b.design); if (!da || !db) return "one of them couldn't be read";
-  if (da.parts.length + db.parts.length > 40) return 'together they would be too big to glue into one thing';
+  if (da.parts.length + db.parts.length > 96) return 'together they would be too big to glue into one thing';
   const full = `${a.name} with ${b.name}`, g = glueDesigns(da, db, place, full.length <= 40 ? full : `${a.name.slice(0, 31).trim()} (glued)`), chk = checkDesign(g.d);
   if (c) { await walkTo(c, 3.63, 3.15, WB.x - 0.2, WB.z - 0.1, 'workbench'); buildPose(c, { pose: POSES.think ? 'think' : null }); await sleep(900); }
   setGlue(glue - 1); squeeze();
@@ -4987,7 +5274,6 @@ async function doMake(c, o, mk) {
   if (mk.assemble) return doAssemble(c, o, mk.assemble);
   if (mk.plan) return followPlan(c, o, mk.plan);
   if (mk.burn) return doBurn(c, o, mk.burn);
-  if (printing) return `${c.name} wanted to use the 3D printer, but it's busy printing.`;
   const idea = mk.idea || 'something useful for the apartment', small = c.backend === 'cpu' && !cloudReady();
   // 0. circuits need know-how: if the idea calls for some the robot hasn't learned, it studies first (up to two chapters)
   const needs = circuitNeeds(idea);
@@ -5038,7 +5324,8 @@ async function doMake(c, o, mk) {
   let extra = design.parts.filter(p => p.type === 'battery').length - cells;
   while (extra-- > 0) { const i = design.parts.map(p => p.type).lastIndexOf('battery'); const gone = design.parts[i].id; design.parts.splice(i, 1); design.wires = design.wires.filter(w => !w.includes(gone)); design.parts.forEach(p => { if (p.ref === gone) { p.ref = design.parts[0].id; p.place = 'on'; } }); }
   const m = { id: Date.now(), name: design.name, design: designText(design), by: c.name, idea, t: Date.now(), switches: Object.fromEntries(design.parts.filter(p => p.type === 'switch').map(p => [p.id, true])) };
-  // 4. send it to the printer over the air
+  // 4. send it to the printer over the air (if the other robot's print is still running, this one waits in the queue)
+  if (printing) { chatAdd('ev', '', `⏳ “${m.name}” is next in the 3D printer's queue, after “${printing.m.name}”`); await waitUntil(() => !printing, 300000); if (printing) return `${c.name} designed “${m.name}”, but the 3D printer was busy for too long, so it will be printed later.`; }
   screen(['SENDING TO PRINTER', `"${trimTxt(m.name, 26)}"`, '((( WIRELESS )))', chk.fixes.length ? 'FIXED: ' + chk.fixes.slice(0, 2).join(', ').toUpperCase().slice(0, 30) : 'NO CHANGES NEEDED', '']);
   for (let k = 0; k < 6; k++) { PRN.wifi.material.emissiveIntensity = k % 2 ? .2 : 3; await sleep(180); }
   chatAdd('ev', '', `🛠️ ${c.name} designed “${m.name}”, checked it on the computer${chk.fixes.length ? ' (' + chk.fixes.join(', ') + ')' : ''} and sent it to the 3D printer`);
@@ -5069,7 +5356,7 @@ async function doMake(c, o, mk) {
 async function assembleMakes(a, b, place, rot, flip, links, who, c) {
   if (printing && (printing.m === a || printing.m === b)) return 'wait until it has finished printing';
   const da = parseDesign(a.design), db = parseDesign(b.design); if (!da || !db) return "one of them couldn't be read";
-  if (da.parts.length + db.parts.length > 40) return 'together they would be too big for one machine';
+  if (da.parts.length + db.parts.length > 96) return 'together they would be too big for one machine';
   const full = `${a.name} with ${b.name}`, g = glueDesigns(da, db, place, full.length <= 40 ? full : `${a.name.slice(0, 31).trim()} machine`, rot, flip);
   g.d.glue.pop();   // modules are fixed with clips and screws, not glue
   // wiring between modules: a sensor, button or logic signal in one drives a motor, light, buzzer or speaker in the other
@@ -5151,16 +5438,39 @@ function planSteps(text) {
   if (assemble.length && wires.length) assemble[assemble.length - 1].links = [...(assemble[assemble.length - 1].links || []), ...wires];
   return { modules, assemble, design };
 }
+const planClaims = {};
+// is there something buildable in this plan for this robot right now?
+function planWork(c) {
+  for (const p of projects) {
+    if (p.status !== 'active' || !isPlan(p) || !p.pages.length) continue;
+    const st = planSteps(p.pages[p.pages.length - 1].text);
+    if (st.design && !makes.some(m => m.name.toLowerCase() === (st.design.name || '').toLowerCase())) return p.id;
+    const todo = st.modules.filter(mod => !makes.some(m => m.name.toLowerCase().includes(mod.name.toLowerCase()) || mod.name.toLowerCase().includes(m.name.toLowerCase())));
+    if (todo.some(mod => !planClaims[p.id + ':' + mod.name])) return p.id;
+    if (!todo.length && st.assemble.some(as => { const a = findMake(as.a), b = findMake(as.b, a); return a && b && a !== b; })) return p.id;
+  }
+  return null;
+}
 async function followPlan(c, o, n) {
   const p = projects.find(x => x.id === n);
   if (!p || !p.pages.length) return `${c.name} looked for plan #${n} on the project board, but it ${p ? 'has no pages yet' : "isn't there"}.`;
   const text = p.pages[p.pages.length - 1].text, st = planSteps(text);
   p.built = p.built || [];
+  if (!c.mind.planRead || c.mind.planRead[p.id] !== p.pages.length) { think(c, `Let me look at plan #${p.id} on the board first, so I build it the way we planned.`); const r = await readBoard(c, o, p.id); chatAdd('ev', '', `📌 ${r}`); }
   chatAdd('ev', '', `📋 ${c.name} reads plan #${p.id} “${p.title}” and does the next step`);
   if (st.design && !makes.some(m => m.name.toLowerCase() === (st.design.name || '').toLowerCase())) return doMake(c, o, { idea: p.brief || p.title, design: st.design, fromPlan: p.title });
-  for (const mod of st.modules) if (!makes.some(m => m.name.toLowerCase().includes(mod.name.toLowerCase()) || mod.name.toLowerCase().includes(m.name.toLowerCase()))) return doMake(c, o, { idea: mod.desc, name: mod.name, fromPlan: p.title });
+  // modules are shared out: each robot builds a different one, so a big machine gets built by both at once
+  const built = mod => makes.some(m => m.name.toLowerCase().includes(mod.name.toLowerCase()) || mod.name.toLowerCase().includes(m.name.toLowerCase()));
+  const todo = st.modules.filter(mod => !built(mod)), mine = todo.find(mod => !planClaims[p.id + ':' + mod.name] || planClaims[p.id + ':' + mod.name] === c.name);
+  if (mine) {
+    const key = p.id + ':' + mine.name; planClaims[key] = c.name;
+    const other = todo.find(mod => mod !== mine && planClaims[p.id + ':' + mod.name] && planClaims[p.id + ':' + mod.name] !== c.name);
+    chatAdd('ev', '', `🧩 ${c.name} takes module “${mine.name}” of plan #${p.id}${other ? ` while ${planClaims[p.id + ':' + other.name]} builds “${other.name}”` : todo.length > 1 ? `; ${todo.length - 1} more to go` : ''}`);
+    try { return await doMake(c, o, { idea: mine.desc, name: mine.name, fromPlan: p.title }); } finally { delete planClaims[key]; }
+  }
+  if (todo.length) return `${c.name} checked plan #${p.id} “${p.title}”: ${o.name} is already building the last module, so ${c.name} will help assemble it next.`;
   for (const as of st.assemble) { const a = findMake(as.a), b = findMake(as.b, a); if (a && b && a !== b) return doAssemble(c, o, as); }
-  if (p.status === 'active') { p.status = 'done'; saveProjects(); }
+  if (p.status === 'active') { p.status = 'done'; saveProjects(); for (const x of chars) remember(x, 'did', `Plan #${p.id} "${p.title}" is finished: every module is built and assembled.`, { imp: 7 }); }
   return `${c.name} checked plan #${p.id} “${p.title}”: every step is done.`;
 }
 // ---------- the visitor's controls for machines: delete, mute, print plans, burn a chip ----------
@@ -6101,10 +6411,10 @@ async function runLabAction(c, act) {
     if (msg) { logNote(msg); transcript.push({ who: 'Room', text: msg }); toast(msg, 4500); }
   } catch (e) { console.error(e); toast('That action failed: ' + e.message, 5000); }
 }
-renderMem(); loadMinds(); loadProjects(); loadLibrary(); loadBrowse(); loadMakes();
+renderMem(); loadMinds(); loadProjects(); loadLibrary(); loadBrowse(); loadMakes().then(() => initPhysics()).catch(e => console.warn(e));
 
 
-if (/[?&]debug\b/.test(location.search)) window.__pm = { THREE, camera, controls, scene, chars, renderer, doMusic, parseMusic, radio, printPaper, showPrintouts, renderPrintout, doCAD, doStudy, showTypewriter, showComputer, showShelf, visitorPrint, doMake, toggleMake, makeSTL, glueMakes, pressMake, showCircuit, learnKnow, circuitSkills, showWorkshop, makeTime, recoverAI, begin, lookCloser, endCloseUp, setMainView, doHands, parseHands, syncMakeSpots, get closeUp() { return closeUp; }, get running() { return running; }, get transcript() { return transcript; }, setBackend: (b, m) => { aiBackend = b; if (m) aiMode = m; }, get aiState() { return { aiBackend, aiMode, LITE, IGPU, GPU_NAME }; }, get glue() { return glue; }, get makes() { return makes; }, get library() { return library; }, assembleMakes, doAssemble, followPlan, doBurn, burnFrom, deleteMake, setMute, soundParts, verifyCircuit, parseDesign, get chipLib() { return chipLib; }, get printouts() { return printouts; }, get projects() { return projects; } };   // for testing only
+if (/[?&]debug\b/.test(location.search)) window.__pm = { THREE, camera, controls, scene, chars, renderer, doMusic, parseMusic, radio, printPaper, showPrintouts, renderPrintout, doCAD, doStudy, showTypewriter, showComputer, showShelf, visitorPrint, doMake, toggleMake, makeSTL, glueMakes, pressMake, showCircuit, learnKnow, circuitSkills, showWorkshop, makeTime, recoverAI, begin, lookCloser, endCloseUp, setMainView, doHands, parseHands, syncMakeSpots, get closeUp() { return closeUp; }, get running() { return running; }, get transcript() { return transcript; }, setBackend: (b, m) => { aiBackend = b; if (m) aiMode = m; }, get aiState() { return { aiBackend, aiMode, LITE, IGPU, GPU_NAME }; }, get glue() { return glue; }, get makes() { return makes; }, get library() { return library; }, assembleMakes, doAssemble, followPlan, doBurn, burnFrom, deleteMake, setMute, soundParts, verifyCircuit, parseDesign, get chipLib() { return chipLib; }, PHYS, PROPS, physStep, setPhysics, think, say, readBoard, pinPrintout, get printouts() { return printouts; }, get projects() { return projects; } };   // for testing only
 const engSel = $('#engine'); if (!LLAMA) engSel.querySelector('option[value=native]').remove(); engSel.value = aiBackend;
 engSel.onchange = async () => {
   aiBackend = engSel.value; store.set('engine', aiBackend); running = false; await unloadAll(); loadedKey = '';
@@ -6114,6 +6424,8 @@ const aiSel = $('#aimode'); aiSel.value = aiMode;
 aiSel.onchange = () => { aiMode = aiSel.value; store.set('aimode', aiMode); toast(aiMode === 'saver' ? 'Memory saver on. Tap Start with AI to apply' : 'Fast mode on. Tap Start with AI to apply'); };
 const gfxSel = $('#gfx'); gfxSel.value = GFX_OFF ? 'off' : LITE ? 'lite' : 'full';
 gfxSel.onchange = () => { store.set('gfx', gfxSel.value); toast('Reloading to apply the graphics setting…'); setTimeout(() => location.reload(), 900); };
+const thoughtSel = $('#thoughtSel'); thoughtSel.value = thoughtsOn ? 'on' : 'off'; thoughtSel.onchange = () => { thoughtsOn = thoughtSel.value === 'on'; store.set('thoughts', thoughtSel.value); if (!thoughtsOn) chars.forEach(c => c.thot.classList.remove('on')); };
+const physSel = $('#physSel'); physSel.value = physWanted ? 'on' : 'off'; physSel.onchange = () => { setPhysics(physSel.value === 'on'); toast(physSel.value === 'on' ? 'Physics on' : 'Physics off'); };
 const eyesSel = $('#eyes'); eyesSel.value = eyesOn ? '1' : '0'; stage.classList.toggle('eyes-off', !eyesOn);
 eyesSel.onchange = () => { eyesOn = eyesSel.value === '1'; if (!eyesOn && mainView >= 0) setMainView(-1); store.set('eyes', eyesOn); stage.classList.toggle('eyes-off', !eyesOn); toast(eyesOn ? 'Showing what each robot sees' : 'Eye views hidden'); };
 function diagText() {
