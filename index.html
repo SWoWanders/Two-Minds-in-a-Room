@@ -397,23 +397,11 @@ box(10, 4, 0.2, 0xd8b58a, 0, 0, -5.1, false);
 box(0.2, 4, 10, 0xcda77c, -5.1, 0, 0, false);
 box(10, 0.22, 0.05, 0x5a3524, 0, 0, -4.98, false);
 box(0.05, 0.22, 10, 0x5a3524, -4.98, 0, 0, false);
-const rug = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.02, 48), mat(0xb8475a)); rug.position.set(1.5, 0.01, 1); rug.receiveShadow = true; scene.add(rug);
-const rug2 = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.02, 48), mat(0xe8a33d)); rug2.position.set(1.5, 0.02, 1); rug2.receiveShadow = true; scene.add(rug2);
+const rug = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.02, 48), mat(0xb8475a)); rug.position.set(1.0, 0.01, 0.6); rug.receiveShadow = true; scene.add(rug);
+const rug2 = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.02, 48), mat(0xe8a33d)); rug2.position.set(1.0, 0.02, 0.6); rug2.receiveShadow = true; scene.add(rug2);
 
-// window with night sky
-function skyTex() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 180; const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 180); gr.addColorStop(0, '#0b1640'); gr.addColorStop(1, '#4a3478'); g.fillStyle = gr; g.fillRect(0, 0, 256, 180);
-  for (let i = 0; i < 80; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .7 + .3})`; g.fillRect(Math.random() * 256, Math.random() * 120, 1.5, 1.5); }
-  g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(195, 48, 17, 0, 7); g.fill();
-  g.fillStyle = '#17123a'; for (let x = 0; x < 256; x += 21) { const h = 18 + Math.random() * 42; g.fillRect(x, 180 - h, 19, h); }
-  g.fillStyle = '#ffd36b'; for (let i = 0; i < 25; i++) g.fillRect(Math.random() * 256, 140 + Math.random() * 36, 2, 3);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-const win = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.5), new THREE.MeshBasicMaterial({ map: skyTex() })); win.position.set(2.5, 2.2, -4.98); scene.add(win);
-box(2.4, 0.1, 0.1, 0xf3e3c8, 2.5, 2.95, -4.95, false); box(2.6, 0.12, 0.25, 0xf3e3c8, 2.5, 1.33, -4.88, false);
-box(0.1, 1.6, 0.1, 0xf3e3c8, 1.35, 1.4, -4.95, false); box(0.1, 1.6, 0.1, 0xf3e3c8, 3.65, 1.4, -4.95, false); box(0.05, 1.5, 0.05, 0xf3e3c8, 2.5, 1.45, -4.96, false);
-const winLight = new THREE.PointLight(0x8fb0ff, 3, 7, 1); winLight.position.set(2.5, 2, -4); scene.add(winLight);
+// soft fill light where the window used to be
+const winLight = new THREE.PointLight(0xffe2c0, 2.2, 7, 1); winLight.position.set(2.5, 2.2, -3.6); scene.add(winLight);
 
 // picture on the back wall
 box(1.4, 0.9, 0.05, 0x3a2a47, -1.2, 2.0, -4.97, false);
@@ -442,7 +430,7 @@ const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 0.45, 20, 1,
 shade.position.set(-3.45, 1.85, -4.45); scene.add(shade);
 const lampLight = new THREE.PointLight(0xffa850, 4, 8, 1); lampLight.position.set(-3.45, 1.75, -4.35); scene.add(lampLight);
 // workshop table: where printed modules are put together into machines (a cutting mat, a little vise, a parts tray)
-const WT = { x: 2.6, z: 4.12, y: .78 };
+const WT = { x: 1.4, z: 3.42, y: .78 };   // the workshop island sits out in the room, not against the walls
 box(1.3, 0.06, 0.7, 0x9a6a3e, WT.x, WT.y - .06, WT.z);
 for (const [dx, dz] of [[-.6, -.3], [.6, -.3], [-.6, .3], [.6, .3]]) box(0.06, WT.y - .06, 0.06, 0x5a3524, WT.x + dx, 0, WT.z + dz);
 box(0.7, 0.004, 0.45, 0x2f6b4f, WT.x - .1, WT.y, WT.z + .02, false);
@@ -456,7 +444,7 @@ const ppLed = new THREE.Mesh(new THREE.SphereGeometry(.008, 8, 6), new THREE.Mes
 const ppTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 362; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.userData.cv = c; return t; })();
 const ppSheet = new THREE.Mesh(new THREE.PlaneGeometry(.17, .24), new THREE.MeshStandardMaterial({ map: ppTex, roughness: .9, side: THREE.DoubleSide })); ppSheet.rotation.set(-Math.PI / 2 + .15, 0, Math.PI / 2); ppSheet.position.set(PP.x + .24, PP.y + .035, PP.z); ppSheet.visible = false; scene.add(ppSheet);
 // the workshop: a workbench with the 3D printer, a battery box and a two-tier display for things the robots make
-const WB = { x: 4.35, z: 3.3 };
+const WB = { x: 3.15, z: 2.6 };
 box(0.62, 0.06, 2.0, 0x7a5232, WB.x, 0.78, WB.z);
 for (const [dx, dz] of [[-.27, -.95], [.27, -.95], [-.27, .95], [.27, .95]]) box(0.05, 0.78, 0.05, 0x4a3020, WB.x + dx, 0, WB.z + dz);
 box(0.3, 0.03, 1.1, 0x7a5232, WB.x + 0.15, 1.24, WB.z + 0.4);                     // upper display shelf
@@ -482,7 +470,7 @@ const printer = new THREE.Group(); printer.position.set(PRN.x, PRN.y0, PRN.z); s
   PRN.light = new THREE.Mesh(new THREE.SphereGeometry(.012, 8, 8), new THREE.MeshStandardMaterial({ color: 0x33ff88, emissive: 0x33ff88, emissiveIntensity: .3 })); PRN.light.position.set(-.18, .06, .21); printer.add(PRN.light);
 }
 // the battery cupboard beside the workbench: rows of cells for anything that needs power
-const CUP = { x: 4.55, z: 4.62 };
+const CUP = { x: 3.35, z: 1.25 };   // at the far end of the bench, so it doesn't block the view
 box(0.03, 1.5, 0.66, 0x3a2618, CUP.x + 0.21, 0, CUP.z);                                       // back
 for (const sz of [-1, 1]) box(0.42, 1.5, 0.03, 0x5a3a24, CUP.x + 0.02, 0, CUP.z + sz * 0.315);   // sides (open at the front)
 box(0.42, 0.03, 0.66, 0x5a3a24, CUP.x + 0.02, 1.47, CUP.z); box(0.42, 0.1, 0.66, 0x5a3a24, CUP.x + 0.02, 0, CUP.z);
@@ -620,11 +608,10 @@ const PLACES = [
   { key: 'bookshelf', label: 'bookshelf', alias: ['book', 'shelf'], pos: [-3.9, -0.5], look: [-5, -0.5], side: [0, 1] },
   { key: 'plant', label: 'plant', alias: ['fern', 'leaf'], pos: [-3.5, -3.2], look: [-4.3, -4.3], side: [0.7, -0.7] },
   { key: 'lamp', label: 'lamp', alias: ['light'], pos: [-2.85, -3.55], look: [-3.45, -4.45], side: [1, 0] },
-  { key: 'window', label: 'window', alias: ['moon', 'sky', 'outside'], pos: [1.0, -3.1], look: [2.0, -5], side: [1, 0], spread: 0.35 },
-  { key: 'worktable', label: 'workshop table', alias: ['assembly table', 'work table', 'assemble', 'assembly', 'workshop table'], pos: [2.6, 3.42], look: [2.6, 4.6], side: [1, 0], spread: 0.4 },
-  { key: 'workbench', label: 'workbench', alias: ['printer', '3d printer', 'workshop', 'bench', 'battery'], pos: [3.63, 2.8], look: [4.4, 2.8], side: [0, 1], spread: 0.45 },
+  { key: 'worktable', label: 'workshop table', alias: ['assembly table', 'work table', 'assemble', 'assembly', 'workshop table'], pos: [WT.x, WT.z - .7], look: [WT.x, WT.z + .48], side: [1, 0], spread: 0.4 },
+  { key: 'workbench', label: 'workbench', alias: ['printer', '3d printer', 'workshop', 'bench', 'battery'], pos: [WB.x - .72, WB.z - .5], look: [WB.x + .05, WB.z - .5], side: [0, 1], spread: 0.45 },
   { key: 'paper', label: 'paper printer', alias: ['paper printer', 'printouts', 'print out', 'printout'], pos: [-4.0, 2.25], look: [-4.74, 1.96], side: [0, 1], spread: 0.2 },
-  { key: 'rug', label: 'rug', alias: ['middle', 'centre', 'center', 'floor'], pos: [1.5, 1.0], look: [8, 9], side: [1, 0], spread: 0.75 },
+  { key: 'rug', label: 'rug', alias: ['middle', 'centre', 'center', 'floor'], pos: [1.0, 0.6], look: [8, 9], side: [1, 0], spread: 0.75 },
   { key: 'door', label: 'door', alias: ['exit'], pos: [-4.0, 3.0], look: [-5, 3], side: [0, 1] },
   { key: 'typewriter', label: 'typewriter', alias: ['writing desk', 'typing'], pos: [-2.05, 3.55], look: [-3, 3.55], side: [0, 1], spread: 0.45 },
   { key: 'projectboard', label: 'project board', alias: ['project board', 'projects', 'corkboard', 'cork'], pos: [-4.15, 4.3], look: [-5, 4.3], side: [0, 1], spread: 0.3 },
@@ -809,7 +796,7 @@ function parseComputer(s) {
   return { cmd, arg };
 }
 const COLOURS = ['black', 'red', 'blue', 'green', 'purple', 'orange'];
-const SURF_WORDS = [['workshop table', 'worktable'], ['work table', 'worktable'], ['worktable', 'worktable'], ['assembly table', 'worktable'], ['workbench', 'bench'], ['work bench', 'bench'], ['bench', 'bench'], ['coffee table', 'table'], ['table', 'table'], ['bookshelf', 'shelf'], ['shelf', 'shelf'], ['desk', 'desk'], ['couch', 'couch'], ['sofa', 'couch'], ['armchair', 'armchair'], ['chair', 'armchair'], ['windowsill', 'windowsill'], ['window', 'windowsill'], ['sill', 'windowsill'], ['tray', 'tray'], ['whiteboard', 'tray'], ['board', 'tray'], ['floor', 'floor'], ['ground', 'floor']];
+const SURF_WORDS = [['workshop table', 'worktable'], ['work table', 'worktable'], ['worktable', 'worktable'], ['assembly table', 'worktable'], ['workbench', 'bench'], ['work bench', 'bench'], ['bench', 'bench'], ['coffee table', 'table'], ['table', 'table'], ['bookshelf', 'shelf'], ['shelf', 'shelf'], ['desk', 'desk'], ['couch', 'couch'], ['sofa', 'couch'], ['armchair', 'armchair'], ['chair', 'armchair'], ['tray', 'tray'], ['whiteboard', 'tray'], ['board', 'tray'], ['floor', 'floor'], ['ground', 'floor']];
 let EXTRA_THINGS = [];   // names of printed things the robots can pick up (kept up to date by the workshop)
 const THING_WORDS = [['mug', 'mug'], ['cup', 'mug'], ['coffee', 'mug'], ['ball', 'ball'], ['book', 'blue book'], ['box', 'box'], ['eraser', 'eraser'], ['rubber', 'eraser']];
 const NONE_RE = /^(none|no|nothing|n\/a|-|nope)\b/i;
@@ -905,7 +892,7 @@ function planGrammar(o) {
     'hands ::= "HANDS: " ("none" | ("grab " | "drop ") th | "put " th " on " sf | ("give " | "toss ") th " to " nm) "\\n"',
     `th ::= ${galt(['mug', 'ball', 'blue book', 'box', 'eraser', ...(o.made || [])])} | col " marker"`,
     `col ::= ${galt(COLOURS)}`,
-    `sf ::= ${galt(['table', 'floor', 'shelf', 'desk', 'windowsill', 'tray', 'bench', 'worktable'])}`,
+    `sf ::= ${galt(['table', 'floor', 'shelf', 'desk', 'tray', 'bench', 'worktable'])}`,
     `nm ::= ${galt([o.other])}`,
     'board ::= "BOARD: " ("none" | "draw " wd at | "write \\"" [^"\\n]{1,40} "\\"" at | "erase " ("mine" | "all") | "sketch " wd ": " pts at) "\\n"',
     'at ::= (" in " col)? (" at " ("top" | "bottom") " " ("left" | "middle" | "right"))?',
@@ -2783,14 +2770,13 @@ const SEEN = [
   { name: 'bookshelf', p: [-4.65, 1.3, -.5], r: 1.2, d: () => 'the bookshelf full of colourful books' },
   { name: 'plant', p: [-4.3, 1.1, -4.3], r: .6, d: () => 'the tall potted plant' },
   { name: 'lamp', p: [-3.45, 1.8, -4.45], r: .4, d: () => 'the floor lamp, glowing warm' },
-  { name: 'window', p: [2.5, 2.2, -4.98], r: 1.1, d: () => 'the window: a night sky with a full moon over city lights' },
   { name: 'painting', p: [-1.2, 2.45, -4.95], r: .7, d: () => 'a painting of an orange sunset' },
 
-  { name: 'rug', p: [1.5, .03, 1], r: 1.8, d: () => 'the round red and yellow rug' },
+  { name: 'rug', p: [1.0, .03, .6], r: 1.8, d: () => 'the round red and yellow rug' },
   { name: 'door', p: [-4.93, 1.2, 3], r: .7, d: () => 'the closed door' },
   { name: 'workshop table', p: [WT.x, .85, WT.z], r: .9, d: () => { const on = makes.filter(m => m.away && m.away.surf === 'worktable').map(m => m.name); return 'the workshop table, for putting printed modules together into machines' + (on.length ? ', with ' + on.join(' and ') + ' on it' : ''); } },
   { name: 'paper printer', p: [PP.x, .9, PP.z], r: .4, d: () => `the paper printer beside the computer${printouts.length ? `, with ${printouts.length} printout${printouts.length > 1 ? 's' : ''} in its tray` : ''}` },
-  { name: '3D printer', p: [4.37, 1.0, 2.8], r: .45, d: () => printing ? `the 3D printer, busy printing "${printing.m.name}"` : `the 3D printer on the workbench, with ${makes.length ? makes.length + ' thing' + (makes.length === 1 ? '' : 's') + ' you two made on its shelf: ' + makes.slice(-4).map(m => m.name).join(', ') : 'nothing made yet'}; the battery cupboard beside it holds ${cells} batteries` },
+  { name: '3D printer', p: [PRN.x, 1.0, PRN.z], r: .45, d: () => printing ? `the 3D printer, busy printing "${printing.m.name}"` : `the 3D printer on the workbench, with ${makes.length ? makes.length + ' thing' + (makes.length === 1 ? '' : 's') + ' you two made on its shelf: ' + makes.slice(-4).map(m => m.name).join(', ') : 'nothing made yet'}; the battery cupboard beside it holds ${cells} batteries` },
   { name: 'typewriter', p: [TW.x, .95, TW.z], r: .35, d: dist => dist < 3 && paperTitle ? `the typewriter, with a page of "${trimTxt(paperTitle, 50)}" in it` : 'the typewriter on its little writing desk' },
   { name: 'project board', p: [-4.95, 1.55, 4.35], r: .6, d: dist => dist < 4 ? `the project board: ${projectSummary() || 'empty'}` : 'the project board on the wall' },
   { name: 'computer', p: [-4.5, 1.0, 1.45], r: .5, d: dist => dist < 3 && screenTitle ? `the computer; its screen reads "${trimTxt(screenTitle, 70)}"` : 'the computer, its screen glowing green' }
@@ -2890,10 +2876,9 @@ const SURF = {
   table: { label: 'coffee table', c: [-1.2, -2.2], e: [.6, .22], y: .48, dir: [0, 1] },
   shelf: { label: 'bookshelf', c: [-4.6, -.5], e: [0, .85], y: 1.35, dir: [1, 0] },
   desk: { label: 'computer desk', c: [-4.42, .95], e: [.06, .08], y: .78, dir: [1, 0] },
-  windowsill: { label: 'windowsill', c: [2.5, -4.86], e: [.9, .02], y: 1.45, dir: [0, 1] },
   tray: { label: 'whiteboard tray', c: [-4.92, -2.7], e: [0, .62], y: .935, dir: [1, 0] },
-  bench: { label: 'workbench', c: [4.3, 3.95], e: [.04, .2], y: .84, dir: [-1, 0] },
-  worktable: { label: 'workshop table', c: [2.55, 4.1], e: [.45, .12], y: .78, dir: [0, -1] },
+  bench: { label: 'workbench', c: [WB.x - .05, WB.z + .65], e: [.04, .2], y: .84, dir: [-1, 0] },
+  worktable: { label: 'workshop table', c: [WT.x - .05, WT.z - .02], e: [.45, .12], y: .78, dir: [0, -1] },
   floor: { label: 'floor', y: 0 }
 };
 const PROP_DEFS = [
@@ -3531,7 +3516,7 @@ STUDY: <book NUMBER | none>
 MAKE: <design a THING | assemble THING onto THING (turned 90, flipped) and wire THING.PART to THING.PART | build plan NUMBER | burn a chip from THING | glue THING onto THING | none>${opt.plan ? '' : '\nSAY: <sentence>'}
 Places: ${PLACES.map(p => p.key).join(', ')}, stay.
 Poses: ${POSE_NAMES.join(', ')}${skillList(c)}, none.
-Things you can pick up: mug, ball, blue book, box (needs both hands), eraser, and dry-erase markers: black, red, blue, green, purple, orange${EXTRA_THINGS.length ? `, and things you printed: ${EXTRA_THINGS.slice(-8).join(', ')}` : ''}. Surfaces: table, floor, shelf, desk, couch, armchair, windowsill, tray (the whiteboard's marker tray).
+Things you can pick up: mug, ball, blue book, box (needs both hands), eraser, and dry-erase markers: black, red, blue, green, purple, orange${EXTRA_THINGS.length ? `, and things you printed: ${EXTRA_THINGS.slice(-8).join(', ')}` : ''}. Surfaces: table, floor, shelf, desk, tray (the whiteboard's marker tray), bench (the workbench), worktable (the workshop table).
 There is a whiteboard on the wall. Use it to show ${o.name} or the visitor something, to share an idea, or just to be creative. You fetch a marker yourself. "draw" makes a quick doodle of any of: ${DOODLE_NAMES.join(', ')} (combine up to three). "sketch" is true freehand: you choose every line. Give points as (x,y) from 0 to 100 on your patch of board, (0,0) is top left; join points with - for a straight line or ~ for a smooth curve, and use / to lift the pen. Example: sketch a smiling face: (20,20)~(50,5)~(80,20)~(95,50)~(80,80)~(50,95)~(20,80)~(5,50)~(20,20) / (35,40)-(36,41) / (65,40)-(66,41) / (30,60)~(50,75)~(70,60)
 There is a computer in the room with real internet and design software, with a paper printer beside it. Computer commands: search <topic> (Wikipedia), books <topic>, archive <topic>, schematic <thing or plan number> (draws its schematic and part drawing and prints them). Use it when you are curious about something real; you will walk over and use it. Otherwise write none.
 There is a typewriter on a little writing desk, for writing plans, and a project board on the wall listing the plans you, ${o.name} and the visitor are working on. PROJECT: write N means walk to the typewriter and type the next page of project N; review N means read its latest page and pin up a helpful note; start a KIND about TOPIC begins something new of your own (KIND is ${KIND_LIST.join(', ')}). Otherwise write none.
@@ -3540,7 +3525,7 @@ On the workbench there is a 3D printer that prints in plastic, wood, glass, copp
 On the bookshelf there is a study shelf of research books. STUDY: book N means take book N down and read its next chapter; what you read goes into your knowledge library. Otherwise write none.
 Joint commands are JOINT verb degrees. Put L_ or R_ before arm, leg, hand and finger joints for left or right. ${JOINT_HELP}.
 Example:
-GO: window
+GO: workbench
 POSE: none
 MOVE: R_SHOULDER raise 120, R_ELBOW bend 20, R_HAND point, HEAD nod -20, L_HAND fist
 HANDS: none
@@ -3568,9 +3553,9 @@ Places: ${PLACES.map(p => p.key).join(', ')}.
 Poses: wave, dance, sit, point, think, cheer, bow, shrug, clap, nod, jump${skillList(c)}.
 Things: mug, ball, blue book, box, eraser, markers${EXTRA_THINGS.length ? ', ' + EXTRA_THINGS.slice(-5).join(', ') : ''}.
 Example:
-GO: window
+GO: workshop table
 POSE: point
-SAY: Look, ${o.name}, the moon is out!`;
+SAY: Look, ${o.name}, there's room here to build something big!`;
   const ev = events.filter(e => e.left > 0).map(e => { e.left--; return e.text; }).join(' ');
   for (let i = events.length - 1; i >= 0; i--) if (events[i].left <= 0) events.splice(i, 1);
   const last = transcript.slice(-4).map(l => `${l.who}: ${trimTxt(l.text, 140)}`).join('\n') || '(nobody has spoken yet)';
@@ -3721,7 +3706,7 @@ function scriptDecide(c, o) {
     : Math.random() < .3 ? { verb: 'sketch', text: 'a wave', strokes: [{ pts: [[.05, .5], [.25, .3], [.45, .5], [.65, .3], [.85, .5]], smooth: true }], color: null, pos: null }
     : { verb: 'draw', text: DOODLE_NAMES[(Math.random() * DOODLE_NAMES.length) | 0], color: Math.random() < .5 ? COLOURS[(Math.random() * 6) | 0] : null, pos: null };
   else if (!ev && !computer && rr < .4) {
-    if (mine) { const vs = ['put', 'give', 'toss', 'drop']; hands = { verb: vs[(Math.random() * 4) | 0], thing: null, side: null, surf: ['table', 'shelf', 'worktable', 'windowsill', 'floor'][(Math.random() * 5) | 0], to: o.name }; }
+    if (mine) { const vs = ['put', 'give', 'toss', 'drop']; hands = { verb: vs[(Math.random() * 4) | 0], thing: null, side: null, surf: ['table', 'shelf', 'worktable', 'bench', 'floor'][(Math.random() * 5) | 0], to: o.name }; }
     else { const free = PROPS.filter(q => !q.holder && q.def.shape.t !== 'cylz'); const q = free[(Math.random() * free.length) | 0]; if (q) hands = { verb: 'grab', thing: q.name, side: null, surf: null, to: null }; }
   }
   return { hands, board, place: computer ? 'computer' : place, pose: sk ? null : pose, skill: sk, moves: sk ? [] : moves, computer, say: computer ? 'Let me check the computer.' : line, scripted: true };
@@ -4104,8 +4089,8 @@ function recentTopic(c) {
 }
 function newIdea(c) {
   const h = circuitSkills(c.mind.know);
-  if (h.has('chips') && h.has('gates') && Math.random() < .5) return pick(['a doorbell for our door', 'a motion alarm for the window', 'a clap lamp', 'a night light that comes on when it is quiet', 'a two key safe light']);
-  return Math.random() < .35 ? `something inspired by ${recentTopic(c)}` : pick(['a windmill for the windowsill', 'a little rolling cart', 'a lamp for the reading corner', 'a desk fan', 'a music box', 'a lighthouse night light', 'a tiny crane for lifting books', 'a robot pet', 'a plant stand with a crank']);
+  if (h.has('chips') && h.has('gates') && Math.random() < .5) return pick(['a doorbell for our door', 'a motion alarm for the door', 'a clap lamp', 'a night light that comes on when it is quiet', 'a two key safe light']);
+  return Math.random() < .35 ? `something inspired by ${recentTopic(c)}` : pick(['a windmill for the workshop table', 'a little rolling cart', 'a lamp for the reading corner', 'a desk fan', 'a music box', 'a lighthouse night light', 'a tiny crane for lifting books', 'a robot pet', 'a plant stand with a crank']);
 }
 // a concrete way to use one thing in the room, with words for it
 function actFor(c, o, id, goal, step) {
@@ -5031,7 +5016,10 @@ function setPhysics(on) {
 async function loadMakes() {
   const got = await DB.get('makes'); makes = Array.isArray(got) ? got.filter(m => m && m.design).slice(-24) : [];
   const c = await DB.get('cells'); cells = Number.isFinite(c) && (await DB.get('cellsV')) === 2 ? Math.max(0, Math.min(CELLS_MAX, c)) : CELLS_MAX; DB.set('cellsV', 2);
-  for (const m of makes) { m.switches = m.switches || {}; if (m.away && !['x', 'y', 'z'].every(k => Number.isFinite(m.away[k]))) m.away = null; attachMake(m); }
+  for (const m of makes) { m.switches = m.switches || {}; if (m.away && !['x', 'y', 'z'].every(k => Number.isFinite(m.away[k]))) m.away = null;
+    // things left where furniture used to be (the old workbench corner, the window, the couch) go back to the workbench display
+    if (m.away) { const sf = SURF[m.away.surf]; if (!sf || (sf.c && Math.hypot(m.away.x - sf.c[0], m.away.z - sf.c[1]) > 1.6) || (m.away.surf === 'floor' && m.away.x > 3.7 && m.away.z > 1.8)) m.away = null; }
+    attachMake(m); }
   const gl = await DB.get('glue'); setGlue(Number.isFinite(gl) ? gl : GLUE_MAX);
   layoutMakes(); drawCells(); renderWorkshop();
 }
@@ -5046,7 +5034,7 @@ async function glueMakes(a, b, place, who, c) {
   const da = parseDesign(a.design), db = parseDesign(b.design); if (!da || !db) return "one of them couldn't be read";
   if (da.parts.length + db.parts.length > 96) return 'together they would be too big to glue into one thing';
   const full = `${a.name} with ${b.name}`, g = glueDesigns(da, db, place, full.length <= 40 ? full : `${a.name.slice(0, 31).trim()} (glued)`), chk = checkDesign(g.d);
-  if (c) { await walkTo(c, 3.63, 3.15, WB.x - 0.2, WB.z - 0.1, 'workbench'); buildPose(c, { pose: POSES.think ? 'think' : null }); await sleep(900); }
+  if (c) { await walkTo(c, WB.x - .72, WB.z - .15, WB.x - 0.2, WB.z - 0.1, 'workbench'); buildPose(c, { pose: POSES.think ? 'think' : null }); await sleep(900); }
   setGlue(glue - 1); squeeze();
   const sw = {}; for (const [k, v] of Object.entries(a.switches || {})) sw[k] = v; for (const [k, v] of Object.entries(b.switches || {})) sw[g.ren[k] || k] = v;
   const m = { id: Date.now(), name: chk.d.name, design: designText(chk.d), by: who, idea: `glued ${b.name} ${place === 'on' ? 'on top of' : place === 'under' ? 'under' : place} ${a.name}`, t: Date.now(), switches: sw, cells: (a.cells || 0) + (b.cells || 0) };
@@ -5322,7 +5310,7 @@ async function doMake(c, o, mk) {
   chatAdd('ev', '', `🛠️ ${c.name} designed “${m.name}”, checked it on the computer${chk.fixes.length ? ' (' + chk.fixes.join(', ') + ')' : ''} and sent it to the 3D printer`);
   const printJob = printMake(m, c);
   // 5. go and watch it print, then fetch the batteries it needs from the cupboard
-  await walkTo(c, 3.63, 2.8, PRN.x, PRN.z, 'workbench');
+  await walkTo(c, WB.x - .72, WB.z - .5, PRN.x, PRN.z, 'workbench');
   const r = await printJob;
   if (r !== true) return `${c.name} designed “${m.name}”, but ${r || 'the printer was busy'}.`;
   const parts = design.parts.map(p => p.type === 'chip' ? p.kind + ' chip' : (p.mat !== 'plastic' && p.mat ? p.mat + ' ' : '') + p.type).join(', ');
@@ -5365,7 +5353,7 @@ async function assembleMakes(a, b, place, rot, flip, links, who, c) {
     try {
       if (!(a.away && a.away.surf === 'worktable')) { await doHands(c, null, { verb: 'grab', thing: a.prop.name }); await doHands(c, null, { verb: 'put', thing: a.prop.name, surf: 'worktable' }); }
       const got = await doHands(c, null, { verb: 'grab', thing: b.prop.name });
-      await walkTo(c, 2.6, 3.42, 2.6, 4.6, 'workshop table');
+      await walkTo(c, WT.x, WT.z - .7, WT.x, WT.z + .48, 'workshop table');
       if (/picked up/.test(got) && b.wrap && (rot || flip)) {
         buildPose(c, { pose: POSES.think ? 'think' : null }); chatAdd('ev', '', `🔄 ${c.name} turns the ${b.name} ${rot ? rot + '°' : ''}${flip ? (rot ? ' and ' : '') + 'upside down' : ''} in ${c.name === 'Pip' ? 'his' : 'its'} hands`);
         const r0 = b.wrap.rotation.clone(), t0 = performance.now();
