@@ -6101,6 +6101,33 @@ function showTypewriter() {
     }
   });
 }
+// deleting from the project board takes everything that belongs together: a plan, its drafts and notes,
+// and the printouts (schematics, part drawings, assembly sheets) made for it, matched by name
+const sameName = (a, b) => { a = String(a || '').toLowerCase().trim(); b = String(b || '').toLowerCase().trim(); return !!a && !!b && (a === b || (Math.min(a.length, b.length) >= 5 && (a.includes(b) || b.includes(a)))); };
+function boardGroup(item) {
+  const plan = item.pages ? item : null, pr = plan ? null : item, title = plan ? plan.title : pr.title;
+  const names = new Set([title]);
+  if (plan) for (const pg of plan.pages) { const st = planSteps(pg.text); for (const mod of st.modules) names.add(mod.name); const nm = (pg.text.match(/^NAME\s*[:.-]\s*(.+)$/im) || [])[1]; if (nm) names.add(nm.trim()); }
+  const plans = plan ? [plan] : projects.filter(p => sameName(p.title, title));
+  for (const p of plans) names.add(p.title);
+  const prints = printouts.filter(x => x === pr || [...names].some(n => sameName(x.title, n)));
+  return { plans, prints };
+}
+function deleteBoardGroup(item) {
+  const g = boardGroup(item);
+  projects = projects.filter(p => !g.plans.includes(p)); printouts = printouts.filter(x => !g.prints.includes(x));
+  for (const p of g.plans) for (const k of Object.keys(planClaims)) if (k.startsWith(p.id + ':')) delete planClaims[k];
+  saveProjects(); savePrintouts(); drawPaperTray(); drawCork();
+  const t = [g.plans.length ? `${g.plans.length} plan${g.plans.length > 1 ? 's' : ''} (with ${g.plans.reduce((n, p) => n + p.pages.length, 0)} draft${g.plans.reduce((n, p) => n + p.pages.length, 0) === 1 ? '' : 's'})` : '', g.prints.length ? `${g.prints.length} printout${g.prints.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ');
+  toast(`Deleted ${t || 'it'}`);
+}
+function boardDeleteButton(item) {
+  const g = boardGroup(item), n = g.plans.length + g.prints.length;
+  const what = [g.plans.length ? `${g.plans.length === 1 ? 'the plan and its drafts' : g.plans.length + ' plans and their drafts'}` : '', g.prints.length ? `${g.prints.length} printout${g.prints.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + ');
+  const b = el('button', '', n > 1 ? `Delete (${what})` : 'Delete'); b.type = 'button';
+  deleteConfirm(b, b.textContent, () => { deleteBoardGroup(item); showBoard(); });
+  return b;
+}
 // the project board up close: a sharp copy of the board, then everything on it to read in full
 function showBoard() {
   openSheet('The project board', b => {
@@ -6115,7 +6142,7 @@ function showBoard() {
       it.append(el('div', '', `#${p.id} ${p.title}`), el('div', 'meta', `${PJ_KIND_WORD[p.kind] || p.kind} · ${p.writers.join(' & ')}${p.editor ? ', checked by ' + p.editor : ''} · ${p.status === 'done' ? 'finished ✓' : p.status === 'paused' ? 'paused' : 'in progress'}`));
       if (last) it.append(el('div', 'page', last.text)); else if (p.brief) it.append(el('div', 'meta', 'About: ' + p.brief));
       if (last && isPlan(p)) { try { const st = planSteps(last.text); const done = st.modules.filter(mod => makes.some(m => m.name.toLowerCase().includes(mod.name.toLowerCase()) || mod.name.toLowerCase().includes(m.name.toLowerCase()))); if (st.modules.length) it.append(el('div', 'meta', `Modules built: ${done.length} of ${st.modules.length}${done.length ? ' (' + done.map(x => x.name).join(', ') + ')' : ''}`)); } catch (e) { } }
-      const bt = el('div', 'mbtns'), rd = el('button', '', p.pages.length > 1 ? 'All versions and notes' : 'Open'); rd.type = 'button'; rd.onclick = () => showProjectPages(p.id); bt.append(rd); it.append(bt); b.append(it);
+      const bt = el('div', 'mbtns'), rd = el('button', '', p.pages.length > 1 ? 'All versions and notes' : 'Open'); rd.type = 'button'; rd.onclick = () => showProjectPages(p.id); bt.append(rd, boardDeleteButton(p)); it.append(bt); b.append(it);
     }
     if (pins.length) b.append(el('h3', '', 'Pinned printouts'));
     for (const pr of pins.slice().reverse()) {
@@ -6124,9 +6151,9 @@ function showBoard() {
       it.append(el('div', '', `${pr.kind === 'schematic' ? '⚡ Schematic' : pr.kind === 'parts' ? '📐 Part drawing' : pr.kind === 'assembly' ? '🔩 Assembly diagram' : '📝 Plan'}: ${pr.title}`), el('div', 'meta', `printed by ${pr.by} · ${ago(pr.t)}`), th);
       const bt = el('div', 'mbtns'), op = el('button', '', 'Open full size'), un = el('button', '', 'Take it down'); op.type = un.type = 'button';
       op.onclick = () => showPrintouts(pr); un.onclick = () => { pinPrintout(pr, false); showBoard(); };
-      bt.append(op, un); it.append(bt); b.append(it);
+      bt.append(op, un, boardDeleteButton(pr)); it.append(bt); b.append(it);
     }
-    if (quotes.length) { b.append(el('h3', '', 'Quote')); b.append(el('div', 'page', `“${quotes[0].q}”${quotes[0].by ? ' — ' + quotes[0].by : ''}`)); }
+    if (quotes.length) { b.append(el('h3', '', 'Quote')); const it = el('div', 'sheetItem'); it.append(el('div', 'page', `“${quotes[0].q}”${quotes[0].by ? ' — ' + quotes[0].by : ''}`)); const bt = el('div', 'mbtns'), d = el('button', '', 'Delete'); d.type = 'button'; deleteConfirm(d, 'Delete', () => { quotes = quotes.slice(1); DB.set('quotes', quotes); drawCork(); showBoard(); }); bt.append(d); it.append(bt); b.append(it); }
   });
 }
 function showProjectPages(id) {
