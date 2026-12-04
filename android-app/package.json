@@ -3,10 +3,10 @@
   "private": true,
   "description": "Capacitor Android wrapper for this web app. See android-app/README.md.",
   "dependencies": {
-    "@capacitor/android": "latest",
-    "@capacitor/core": "latest"
+    "@capacitor/android": "^8",
+    "@capacitor/core": "^8"
   },
   "devDependencies": {
-    "@capacitor/cli": "latest"
+    "@capacitor/cli": "^8"
   }
 }
