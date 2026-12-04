@@ -953,6 +953,7 @@ function visitorIntent(text, names) {
   else if (/\bon this day\b|\bhappened today in history\b/.test(low)) r.computer = { cmd: 'onthisday', arg: '' };
   if ((m = lead.match(/^(?:draw|sketch|doodle|paint)\s+(?:me\s+|us\s+)?(?:a picture of\s+)?([^?.!]{2,50})/i))) r.board = { verb: 'draw', text: m[1].replace(/\bon the (white)?board\b/i, '').trim(), color: null, pos: null, scope: null };
   else if (projectIntent(t)) r.project = projectIntent(t);
+  else if (/^write\s+(me\s+|us\s+)?(a|an|some|another)\s+([a-z]+\s+)?(poem|story|song|haiku|limerick|novel|letter|essay|play|script)s?\b/i.test(lead)) { }   // creative writing: they just answer in the chat now
   else if ((m = lead.match(/^write\s+["“']?([^"”']{1,40})["”']?/i))) r.board = { verb: 'write', text: m[1].replace(/\s+on the (white)?board\b.*$/i, '').trim(), color: null, pos: null, scope: null };
   else if (/^(erase|wipe|clean|clear)\b.*\b(white)?board\b/i.test(lead)) r.board = { verb: 'erase', text: '', color: null, pos: null, scope: /\b(your|mine|own)\b/i.test(lead) ? 'mine' : 'all' };
   if ((m = lead.match(/^(?:go|walk|head|move|run|come)\s+(?:over\s+|back\s+)?(?:to|towards|by)\s+(?:the\s+)?([a-z ]{2,20})/i))) r.placeText = m[1];
