@@ -40,7 +40,17 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: 1.0.${{ github.run_number }}
         shell: bash
-        run: bash android-app/build.sh 2>&1 | tee build.log
+        run: |
+          # Retries when a download server is busy (many apps building at once).
+          for attempt in 1 2 3; do
+            bash android-app/build.sh 2>&1 | tee build.log && exit 0
+            if [ $attempt -lt 3 ] && grep -qE "Too Many Requests|status code 429|status code 5[0-9][0-9]|Could not GET|Read timed out|Connection reset" build.log; then
+              echo "A download server was busy; trying again in $((attempt * 90)) seconds"
+              sleep $((attempt * 90))
+            else
+              exit 1
+            fi
+          done
 
       - name: Show why the Android build failed
         if: failure()
@@ -104,7 +114,10 @@ jobs:
           npm install --no-audit --no-fund
           npm pkg set version=1.0.${{ github.run_number }}
           export EXE_NAME="$(node -p "require('./app.json').name.replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')")-${{ github.run_number }}"
-          npx electron-builder --win portable --x64 --publish never 2>&1 | tee ../eb.log
+          npx electron-builder --win portable --x64 --publish never 2>&1 | tee ../eb.log || {
+            echo "Retrying the Windows build once"; sleep 60
+            npx electron-builder --win portable --x64 --publish never 2>&1 | tee ../eb.log
+          }
           ls -la dist
 
       - name: Show why the Windows build failed
