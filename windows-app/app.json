@@ -1,0 +1,10 @@
+{
+  "name": "Pip and Moss",
+  "appId": "io.github.swowanders.twominds",
+  "background": "#1d1424",
+  "webOrigin": "https://swowanders.github.io",
+  "isolate": true,
+  "skip": [
+    "worker"
+  ]
+}

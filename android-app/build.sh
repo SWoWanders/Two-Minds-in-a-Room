@@ -14,7 +14,7 @@ VERSION_NAME="${VERSION_NAME:-1.0.$VERSION_CODE}"
 echo "==> Copying web files into www/"
 rm -rf www && mkdir www
 tar -C "$ROOT" -cf - \
-  --exclude './.git' --exclude './.github' --exclude './android-app' \
+  --exclude './.git' --exclude './.github' --exclude './android-app' --exclude './windows-app' \
   --exclude './README.md' --exclude './.nojekyll' --exclude './coi-sw.js' --exclude './worker' . | tar -C www -xf -
 test -f www/index.html || { echo "::error::index.html not found in repo root"; exit 1; }
 
