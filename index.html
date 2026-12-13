@@ -35,6 +35,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 #closeBar{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:3;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 16px);background:#1d1424e6;border:1px solid var(--line);border-radius:12px;padding:6px 8px;font:600 13px Fredoka,sans-serif}
 #closeBar button,#closeBar select{padding:5px 10px;font-size:13px;min-height:0}
 .hint.warn{color:#ffb36b}
+#scrPip{position:absolute;right:10px;top:54px;z-index:6;width:min(240px,42%);padding:0;border:2px solid #3a4b66;border-radius:8px;background:#0b1220;box-shadow:0 6px 18px #000a;overflow:hidden;cursor:zoom-in;min-height:0}
+#scrPip canvas{display:block;width:100%;height:auto}
+#scrPipCap{display:block;font:11px system-ui,sans-serif;color:#cfe3ff;padding:3px 22px 4px 6px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scrPipX{position:absolute;right:3px;bottom:1px;font-style:normal;color:#9fb3c8;font:16px system-ui;padding:0 4px;cursor:pointer}
+.provRow{display:grid;grid-template-columns:1fr 34%;gap:6px;align-items:end}.provRow .pick{margin:4px 0}.provRow a{color:#7fd0ff;margin-left:4px}.provRow input{width:100%}
 #closeBar b{padding:0 4px}
 #closeBar[hidden],#mainLab[hidden]{display:none}
 .eyelab span{position:absolute;top:0;left:0;background:var(--c);color:#1d1424;font:600 11px Fredoka,sans-serif;padding:1px 6px;border-radius:0 0 6px 0}
@@ -117,6 +122,7 @@ window.__diag = { errors: [], t0: Date.now() };
 <body>
 <div id="app">
   <div id="stage">
+    <button type="button" id="scrPip" hidden aria-label="The computer screen: tap to see it bigger"><canvas width="512" height="384"></canvas><span id="scrPipCap">Computer screen</span><i id="scrPipX" aria-label="Hide">×</i></button>
     <div id="bubbles"></div>
     <div class="eyelab" id="eye0" style="left:8px;--c:var(--pip)" title="Tap to make this the big view"><span>Pip's eyes</span></div><div class="eyelab" id="eye1" style="right:8px;--c:var(--moss)" title="Tap to make this the big view"><span>Moss's eyes</span></div>
     <div id="mainLab" hidden></div>
@@ -146,7 +152,7 @@ window.__diag = { errors: [], t0: Date.now() };
     <details id="mkBox">
       <summary>Workshop · 3D printer</summary>
       <p class="hint">Pip and Moss design things from simple parts and print them layer by layer: shapes, wheels, gears and pulleys, plus lights, motors, switches and little chips joined by wires printed in conductive filament. A battery makes them work. Ask in the chat ("Moss, 3D print a lighthouse") or print one yourself. Tap or click a printed thing in the room to press its button or flip its switch.</p>
-      <div class="btns"><button type="button" id="mkView">Go over to the workbench</button></div>
+      <div class="btns"><button type="button" id="mkView">Go over to the workbench</button><button type="button" id="mkCad">RoboCAD library</button></div>
       <p class="hint" id="mkCells"></p>
       <div class="btns"><button type="button" id="mkRestock">Restock the battery cupboard</button><button type="button" id="mkGlueRestock">Fresh super glue</button></div>
       <details style="margin-top:8px" id="mkGlueBox"><summary>Glue two printed things together</summary>
@@ -229,8 +235,9 @@ window.__diag = { errors: [], t0: Date.now() };
     </label>
     <details id="cloudBox">
       <summary>Smart mode (free cloud minds, optional)</summary>
-      <p class="hint">Bigger minds on Cloudflare's free Workers AI: Llama 3.1 8B for Pip and Qwen3 30B for Moss. You run your own free Worker (the instructions are in the worker folder of the GitHub repo). On the free plan it can never charge you: after about 700 turns a day it stops until midnight UTC, and the robots switch back to their on-device minds by themselves.</p>
-      <label class="pick">Your Worker address<input id="cloudUrl" placeholder="https://two-minds-smart.yourname.workers.dev" autocomplete="off" inputmode="url"></label>
+      <p class="hint">Much bigger, faster minds, free. No free service is unlimited, so the app uses several free tiers in turn: when one runs out for the day, the next takes over, and when all are used the on-device minds carry on until they reset. Paste a free key for any you like (no credit card needed for these). Keys are saved only in this browser on this device, never in the app or on GitHub. Pip starts with Groq and Moss with Gemini, so they stay two different minds.</p>
+      <div id="provKeys"></div>
+      <label class="pick">Your Cloudflare Worker address (optional)<input id="cloudUrl" placeholder="https://two-minds-smart.yourname.workers.dev" autocomplete="off" inputmode="url"></label>
       <label class="pick">Use the cloud for<select id="cloudRoute"><option value="all">Every turn</option><option value="hard">Only harder turns (answering you, events, writing); on-device minds do the rest and your daily allowance lasts longer</option></select></label>
       <div class="btns"><select id="cloudOn" aria-label="Smart mode"><option value="off">Smart mode off</option><option value="on">Smart mode on</option></select><button type="button" id="cloudTest">Test</button></div>
       <p class="hint" id="cloudState"></p>
@@ -779,8 +786,8 @@ function findPose(str) {
   const s = (str || '').toLowerCase().replace(/[\s_-]/g, '');
   return [...POSE_NAMES].sort((a, b) => b.length - a.length).find(n => s.includes(n)) || null;
 }
-const COMMANDS = ['search', 'weather', 'books', 'archive', 'onthisday', 'schematic'];
-const CSYN = { look: 'search', lookup: 'search', wiki: 'search', wikipedia: 'search', google: 'search', find: 'search', research: 'search', book: 'books', library: 'books', forecast: 'weather', history: 'onthisday', today: 'onthisday', internetarchive: 'archive', draw: 'schematic', cad: 'schematic', print: 'schematic', plans: 'schematic', blueprint: 'schematic', diagram: 'schematic' };
+const COMMANDS = ['search', 'weather', 'books', 'archive', 'onthisday', 'schematic', 'cad'];
+const CSYN = { look: 'search', lookup: 'search', wiki: 'search', wikipedia: 'search', google: 'search', find: 'search', research: 'search', book: 'books', library: 'books', forecast: 'weather', history: 'onthisday', today: 'onthisday', internetarchive: 'archive', draw: 'schematic', robocad: 'cad', model: 'cad', print: 'schematic', plans: 'schematic', blueprint: 'schematic', diagram: 'schematic' };
 function parseComputer(s) {
   if (!s) return null;
   s = String(s).replace(/[*"`<>]/g, '').replace(/\s+/g, ' ').trim();
@@ -899,7 +906,7 @@ function planGrammar(o) {
     "wd ::= [a-zA-Z] [a-zA-Z ,'-]{0,40}",
     'pts ::= pt (("-" | "~" | " / ") pt){1,30}',
     'pt ::= "(" [0-9] [0-9]? [0-9]? "," [0-9] [0-9]? [0-9]? ")"',
-    'computer ::= "COMPUTER: " ("none" | "onthisday" | ("search " | "weather " | "books " | "archive " | "schematic ") [^\\n]{2,40}) "\\n"',
+    'computer ::= "COMPUTER: " ("none" | "onthisday" | ("search " | "weather " | "books " | "archive " | "schematic " | "cad ") [^\\n]{2,40}) "\\n"',
     `project ::= "PROJECT: " ("none" | "read the board" | ("write " | "review ") [0-9] [0-9]? [0-9]? | "start a " (${galt(KIND_LIST)}) " about " [^\\n]{3,60}) "\\n"`,
     'music ::= "MUSIC: " ("none" | "radio off" | "radio on " [1-5]) "\\n"',
     'musicold ::= "MUSIC: " ("none" | "radio off" | "radio on " [1-5] | "play " rom (" " rom){1,7} (" in " sty)? (" on " dsc)? (" leslie " ("stop" | "slow" | "fast"))? (" voice " ("plain" | "wavy" | "blend"))? (" sustain " ("short" | "medium" | "long"))? (" melody " [1-8] (" " [1-8]){2,15})?) "\\n"',
@@ -907,7 +914,7 @@ function planGrammar(o) {
     `sty ::= ${galt(MUSIC_STYLES.slice(1))}`,
     `dsc ::= ${galt(MUSIC_DISCS)}`,
     'study ::= "STUDY: " ("none" | "book " [1-9] [0-9]?) "\\n"',
-    'make ::= "MAKE: " ("none" | "design a " [^\\n]{3,50} | "glue " [^\\n]{3,60} | "assemble " [^\\n]{3,90} | "build plan " [0-9] [0-9]? | "burn a chip from " [^\\n]{2,40}) "\\n"'
+    'make ::= "MAKE: " ("none" | "design a " [^\\n]{3,50} | "print design " [^\\n]{2,40} | "glue " [^\\n]{3,60} | "assemble " [^\\n]{3,90} | "build plan " [0-9] [0-9]? | "burn a chip from " [^\\n]{2,40}) "\\n"'
   ].join('\n');
 }
 // Step 2: one spoken line.
@@ -1651,6 +1658,8 @@ function parseMake(s) {
   if (/^(assemble|attach|mount|fit|bolt|clip)\b/i.test(t)) { const a = parseAssemble(t); return a ? { assemble: a } : null; }
   { const pm = t.match(/^(?:build|follow|make|carry out|do)\s+(?:the\s+)?(?:plan|blueprint)\s*#?\s*(\d{1,4})/i); if (pm) return { plan: +pm[1] }; }
   { const bm = t.match(/^burn\s+(?:a\s+)?chip\s+(?:from|of)\s+(?:the\s+)?(.{2,40})$/i); if (bm) return { burn: bm[1].trim() }; }
+  { const pm = t.match(/^print\s+(?:the\s+|my\s+|our\s+)?(?:design\s+(?:for\s+|of\s+|called\s+)?(.{2,40})|(.{2,40}?)\s+design)$/i); if (pm) return { cad: (pm[1] || pm[2]).replace(/[.!]+$/, '').trim() }; }
+  { const cm = t.match(/^(?:design|draw up|draw|model)\s+(?:a|an|the|some)?\s*(.{2,70}?)\s+(?:in|on|with)\s+(?:robo)?cad$/i) || t.match(/^(?:robo)?cad\s+(?:a|an|the|some)?\s*(.{2,70})$/i); if (cm) return { idea: cm[1].replace(/[.!]+$/, '').trim(), cadOnly: true }; }
   const m = t.match(/^(?:design|make|build|print|create|invent)\s+(?:a|an|the|some)?\s*(.{2,80})$/i);
   return { idea: (m ? m[1] : t).replace(/[.!]+$/, '').trim().slice(0, 80) };
 }
@@ -1705,6 +1714,7 @@ function makeIntent(text) {
   if (/^(assemble|mount|fit|bolt|clip)\b/i.test(t) || (/^attach\b/i.test(t) && /\b(wire|turned|flipped|rotate)/i.test(t))) { const a = parseAssemble(t); if (a) return { assemble: a }; }
   { const pm = t.match(/^(?:build|follow|make|carry out)\s+(?:the\s+)?(?:plan|blueprint)\s*#?\s*(\d{1,4})/i); if (pm) return { plan: +pm[1] }; }
   { const bm = t.match(/^burn\s+(?:a\s+)?chip\s+(?:from|of|out of)\s+(?:the\s+)?(.{2,40}?)[.!?]*$/i); if (bm) return { burn: bm[1].trim() }; }
+  if (/^print\s+(the\s+|my\s+|our\s+)?(design\b|.{2,40}\s+design[.!?]*$)/i.test(t) || /\b(in|on|with)\s+(robo)?cad[.!?]*$/i.test(t)) { const k = parseMake(t.replace(/[.!?]+$/, '')); if (k && (k.cad || k.cadOnly)) return k; }
   if (!m) return null;
   if (/^(poem|story|song|letter|essay|play|novel|chapter|list|notes|drawing|picture|sketch)\b/i.test(m[1])) return null;
   return { idea: m[1].trim() };
@@ -2005,7 +2015,7 @@ const ROOM_THINGS = [
   { id: 'shelf', name: 'the study shelf', how: 'STUDY: book NUMBER reads its next chapter', guide: 'The study shelf holds research books. Each time I study I read a chapter, and what I read goes into my knowledge library so I can use it later.' },
   { id: 'typewriter', name: 'the typewriter', how: 'PROJECT: start a KIND about TOPIC, or write NUMBER', guide: 'At the typewriter I write up plans: circuit plans and machine plans, with the parts to print, the wiring and how the modules fit together. I can type the next page of any project on the board. The project board shows everything we are making.' },
   { id: 'whiteboard', name: 'the whiteboard', how: 'BOARD: draw, sketch or write "TEXT"', guide: 'The whiteboard is step one of designing: rough sketches and first plans. I can doodle, sketch freehand, write words and plans, and erase. The markers are in the tray.' },
-  { id: 'computer', name: 'the computer', how: 'COMPUTER: search TOPIC, or schematic THING to draw it up and print it', guide: 'The computer has real internet and design software: I can search Wikipedia, find books, draw schematics, part drawings and assembly diagrams, and print them on the paper printer beside it.' },
+  { id: 'computer', name: 'the computer', how: 'COMPUTER: search TOPIC, cad THING to design a part in RoboCAD (saved, printable later), or schematic THING to draw it up and print it', guide: 'The computer has real internet and design software: I can search Wikipedia, find books, draw schematics, part drawings and assembly diagrams, and print them on the paper printer beside it.' },
   { id: 'glue', name: 'the super glue', how: 'MAKE: glue THING onto OTHER THING', guide: 'The super glue on the workbench joins two printed things into one, and they keep their wiring and circuits.' },
   { id: 'things', name: 'the things you can pick up', how: 'HANDS: grab, give, toss or put the mug, ball, blue book, box, or anything you printed (by its name)', guide: 'I can pick up the mug, the ball, the blue book, the box, the markers and the things we printed, hand them over, toss them or put them down somewhere new.' }
 ];
@@ -3513,7 +3523,7 @@ BOARD: <draw IDEAS | sketch TITLE: freehand points | write "TEXT" | erase mine o
 COMPUTER: <computer command, or none>
 PROJECT: <write NUMBER | review NUMBER | start a KIND about TOPIC | read the board | none>
 STUDY: <book NUMBER | none>
-MAKE: <design a THING | assemble THING onto THING (turned 90, flipped) and wire THING.PART to THING.PART | build plan NUMBER | burn a chip from THING | glue THING onto THING | none>${opt.plan ? '' : '\nSAY: <sentence>'}
+MAKE: <design a THING | print design NAME (from the CAD library) | assemble THING onto THING (turned 90, flipped) and wire THING.PART to THING.PART | build plan NUMBER | burn a chip from THING | glue THING onto THING | none>${opt.plan ? '' : '\nSAY: <sentence>'}
 Places: ${PLACES.map(p => p.key).join(', ')}, stay.
 Poses: ${POSE_NAMES.join(', ')}${skillList(c)}, none.
 Things you can pick up: mug, ball, blue book, box (needs both hands), eraser, and dry-erase markers: black, red, blue, green, purple, orange${EXTRA_THINGS.length ? `, and things you printed: ${EXTRA_THINGS.slice(-8).join(', ')}` : ''}. Surfaces: table, floor, shelf, desk, tray (the whiteboard's marker tray), bench (the workbench), worktable (the workshop table).
@@ -3521,7 +3531,7 @@ There is a whiteboard on the wall. Use it to show ${o.name} or the visitor somet
 There is a computer in the room with real internet and design software, with a paper printer beside it. Computer commands: search <topic> (Wikipedia), books <topic>, archive <topic>, schematic <thing or plan number> (draws its schematic and part drawing and prints them). Use it when you are curious about something real; you will walk over and use it. Otherwise write none.
 There is a typewriter on a little writing desk, for writing plans, and a project board on the wall listing the plans you, ${o.name} and the visitor are working on. PROJECT: write N means walk to the typewriter and type the next page of project N; review N means read its latest page and pin up a helpful note; start a KIND about TOPIC begins something new of your own (KIND is ${KIND_LIST.join(', ')}). Otherwise write none.
 How you design and build, as good-natured inventors: 1) the whiteboard for rough sketches and first ideas, 2) the typewriter to write the plan (a circuit plan or a machine plan), 3) the computer to draw schematics and part drawings and print them on the paper printer, 4) the 3D printer to print each module, 5) the workshop table to assemble the modules into a working machine and test it. You follow your plans step by step, and you can follow each other's.
-On the workbench there is a 3D printer that prints in plastic, wood, glass, copper (conducts), steel, anodized aluminium (insulated), rubber, ceramic, carbon fibre, clear resin, silicone and magnetic material: shapes, gears, wheels, motors, servos, sensors, buttons, buzzers, speakers, LEDs and circuit boards. Beside it is a cupboard full of batteries. At the workshop table you assemble printed modules into machines: MAKE: assemble THING onto OTHER THING turned 90 (or flipped) and wire PART to PART. MAKE: design a THING means sketch the idea on the whiteboard, check and refine it on the computer, send it wirelessly to the printer and watch it print. There is super glue on the bench (${glue} drops left): MAKE: glue THING onto|left of|right of|front of|behind|under OTHER THING joins two things you have printed into one${makes.length > 1 ? ` (on the shelf: ${makes.slice(-6).map(m => m.name).join(', ')})` : ''}. ${circuitLine(c)} Otherwise write none.
+On the workbench there is a 3D printer that prints in plastic, wood, glass, copper (conducts), steel, anodized aluminium (insulated), rubber, ceramic, carbon fibre, clear resin, silicone and magnetic material: shapes, gears, wheels, motors, servos, sensors, buttons, buzzers, speakers, LEDs and circuit boards. Beside it is a cupboard full of batteries. At the workshop table you assemble printed modules into machines: MAKE: assemble THING onto OTHER THING turned 90 (or flipped) and wire PART to PART. MAKE: design a THING means sketch the idea on the whiteboard, check and refine it on the computer, send it wirelessly to the printer and watch it print. There is super glue on the bench (${glue} drops left): MAKE: glue THING onto|left of|right of|front of|behind|under OTHER THING joins two things you have printed into one${makes.length > 1 ? ` (on the shelf: ${makes.slice(-6).map(m => m.name).join(', ')})` : ''}. ${circuitLine(c)} Otherwise write none.${cadLib.length ? `\nIn the RoboCAD library on the computer: ${cadLib.slice(-8).map(x => x.name).join(', ')}. MAKE: print design NAME prints one; COMPUTER: cad THING draws up a new part without printing it.` : '\nCOMPUTER: cad THING draws up a part in RoboCAD (the design program) and saves it without printing; MAKE: print design NAME prints it later.'}
 On the bookshelf there is a study shelf of research books. STUDY: book N means take book N down and read its next chapter; what you read goes into your knowledge library. Otherwise write none.
 Joint commands are JOINT verb degrees. Put L_ or R_ before arm, leg, hand and finger joints for left or right. ${JOINT_HELP}.
 Example:
@@ -3818,6 +3828,34 @@ const TOOLS = {
 };
 let browse = [];
 async function loadBrowse() { const b = await DB.get('browse'); browse = Array.isArray(b) ? b.slice(-300) : []; }
+// the computer as a little web browser: an address bar, the page title, a picture, the text, while the robot reads
+const SITE_OF = { search: 'en.wikipedia.org', weather: 'open-meteo.com', books: 'openlibrary.org', archive: 'archive.org', onthisday: 'en.wikipedia.org' };
+function screenWeb(q, page, phase) {
+  const g = scrCanvas.getContext('2d'), W = 512, H = 384;
+  const url = page && page.link ? page.link.replace(/^https?:\/\//, '') : `${SITE_OF[q.cmd] || 'search'}/${q.cmd === 'onthisday' ? 'on-this-day' : 'search?q=' + encodeURIComponent(q.arg || '')}`;
+  g.fillStyle = '#e9edf3'; g.fillRect(0, 0, W, H);
+  // browser window: tabs, address bar
+  g.fillStyle = '#c9d3e1'; g.fillRect(0, 0, W, 30); g.fillStyle = '#e9edf3'; g.fillRect(8, 6, 190, 24);
+  g.fillStyle = '#334'; g.font = '12px system-ui, sans-serif'; g.fillText(trimTxt(page && page.title ? page.title : 'New tab', 26), 16, 22);
+  g.fillStyle = '#fff'; g.fillRect(8, 34, W - 16, 26); g.strokeStyle = '#9aa8bd'; g.strokeRect(8.5, 34.5, W - 17, 25);
+  g.fillStyle = '#2a7a3a'; g.fillText('🔒', 14, 52); g.fillStyle = '#223'; g.font = '13px ui-monospace, Menlo, monospace';
+  const typed = phase === 'typing' ? url.slice(0, Math.max(4, Math.round(url.length * (page && page.k || 0)))) : url;
+  g.fillText(trimTxt(typed, 56) + (phase === 'typing' ? '▌' : ''), 32, 52);
+  g.fillStyle = '#fff'; g.fillRect(8, 66, W - 16, H - 74);
+  if (phase !== 'page') {
+    g.fillStyle = '#556'; g.font = '16px system-ui, sans-serif'; g.fillText(phase === 'typing' ? 'Typing…' : 'Loading…', 24, 110);
+    g.fillStyle = '#d6dde8'; g.fillRect(24, 124, W - 64, 8); g.fillStyle = '#3d7bd9'; g.fillRect(24, 124, (W - 64) * (phase === 'typing' ? .1 : .6), 8);
+  } else {
+    let y = 94, x = 20, tw = W - 40;
+    if (page.imgEl) { try { const s = 150, r = Math.min(s / page.imgEl.width, s / page.imgEl.height), iw = page.imgEl.width * r, ih = page.imgEl.height * r; g.drawImage(page.imgEl, W - 20 - iw, 78, iw, ih); tw = W - 60 - iw; } catch (e) { } }
+    g.fillStyle = '#111'; g.font = 'bold 18px Georgia, serif';
+    for (const l of wrapText(page.title || '', Math.floor(tw / 10))) { g.fillText(l, x, y); y += 22; }
+    g.fillStyle = '#ccc'; g.fillRect(x, y - 12, tw, 1); y += 6;
+    g.fillStyle = '#222'; g.font = '13px Georgia, serif';
+    for (const l of wrapText(page.body || '', Math.floor(tw / 6.6)).slice(0, 15)) { g.fillText(l, x, y); y += 17; if (y > H - 14) break; }
+  }
+  scrTex.needsUpdate = true; screenTitle = page && page.title ? `a web page: ${page.title}` : `the web browser, looking up ${q.arg || q.cmd}`;
+}
 async function useComputer(c, q) {
   const now = Date.now(); netUses = netUses.filter(t => now - t < 3600e3);
   const label = `> ${q.cmd}${q.arg ? ' ' + q.arg : ''}`;
@@ -3826,14 +3864,16 @@ async function useComputer(c, q) {
   }
   netLast = now; netUses.push(now);
   c.anim = 'type'; c.animT = 30;
-  screen([label, '', 'CONNECTING…']);
+  for (let k = 0; k <= 1; k += .25) { screenWeb(q, { k }, 'typing'); await sleep(160); }
+  screenWeb(q, null, 'loading');
   const key = q.cmd + '|' + q.arg.toLowerCase();
   let out;
   try { out = netCache.get(key) || await TOOLS[q.cmd](q.arg); netCache.set(key, out); }
   catch (e) { out = { lines: [label, '', 'ERROR: ' + e.message], text: `The computer couldn't get that (${e.message}).` }; }
   const img = out.img ? await loadImg(out.img) : null;
   c.animT = 1.5;
-  screen(out.lines[0] === label ? out.lines : [label, ...out.lines], img);
+  if (/^ERROR/.test(out.lines[2] || '') || /^(NO |UNKNOWN|NOTHING)/.test(out.lines[0] || '')) screen(out.lines[0] === label ? out.lines : [label, ...out.lines], img);
+  else { const head = String(out.lines[0] || '').replace(/^(WIKIPEDIA|OPEN LIBRARY|INTERNET ARCHIVE):\s*/, ''); screenWeb(q, { title: (String(out.text).match(/"([^"]{2,80})"/) || [])[1] || head.charAt(0) + head.slice(1).toLowerCase(), body: out.lines.slice(2).join('\n'), link: out.link, imgEl: img }, 'page'); }
   transcript.push({ who: 'Computer', text: `${c.name} looked up ${q.cmd === 'onthisday' ? 'this day in history' : `"${q.arg}" (${q.cmd})`}. Screen shows: ${out.text}` });
   if (transcript.length > 30) transcript.shift();
   { const what = q.cmd === 'onthisday' ? 'this day in history' : `"${q.arg}"`, failed = /couldn't|^ERROR/.test(out.text); remember(c, 'computer', `I looked up ${what} on the computer: ${out.text}`); remember(chars[1 - c.i], 'computer', `${c.name} looked up ${what} on the computer: ${out.text}`); experience(c, 'computer:-', !failed, failed ? out.text : ''); if (!failed && !/^(NOTHING|NO )/.test(out.lines[0] || '')) learnKnow(c, out.text, `computer: ${q.cmd}${q.arg ? ' ' + q.arg : ''}`, 5); }
@@ -4313,7 +4353,7 @@ async function loop() {
     if (res && res.board) { try { const m = await doBoard(c, o, res.board); report(m); noteResult(c, o, `${res.board.verb}:-`, m); markTried(c, o, 'whiteboard', m); } catch (e) { console.error(e); report(`${c.name} couldn't use the whiteboard (${e.message}).`); } }
     // long work runs as this robot's job: the loop moves on, so both robots can be busy with different things at once
     const work = async () => {
-      if (res && res.computer && running) { if (res.computer.cmd === 'schematic') { try { report(await doCAD(c, o, res.computer)); } catch (e) { console.error(e); } } else await useComputer(c, res.computer); markTried(c, o, 'computer'); await sleep(1500); }
+      if (res && res.computer && running) { if (res.computer.cmd === 'cad') { try { report(await doMake(c, o, { idea: res.computer.arg || res.computer.q || 'a useful part', cadOnly: true })); } catch (e) { console.error(e); } } else if (res.computer.cmd === 'schematic') { try { report(await doCAD(c, o, res.computer)); } catch (e) { console.error(e); } } else await useComputer(c, res.computer); markTried(c, o, 'computer'); await sleep(1500); }
       if (res && res.make && running) { try { const m = await doMake(c, o, res.make); report(m); markTried(c, o, res.make.glue ? 'glue' : 'printer', m); } catch (e) { console.error(e); report(`${c.name} couldn't use the 3D printer (${e.message}).`); } }
       if (res && res.study && running) { try { const m = await doStudy(c, o, res.study); report(m); markTried(c, o, 'shelf', m); } catch (e) { console.error(e); report(`${c.name} couldn't study (${e.message}).`); } }
       if (res && res.music && running) { try { const m = await doMusic(c, o, res.music); report(m); markTried(c, o, 'things', m); } catch (e) { console.error(e); report(`${c.name} couldn't play the console (${e.message}).`); } }
@@ -4333,7 +4373,7 @@ function begin(m) {
   mode = m; running = true; pauseBtn.disabled = false; pauseBtn.textContent = 'Pause';
   const cl = m === 'ai' && cloudReady();
   for (const c of chars) c.tag.textContent = c.name;
-  logNote(m !== 'ai' ? 'Scripted demo (no AI)' : cl ? `Smart mode: Pip and Moss think in the cloud on your free Worker${chars[0].engine ? `, with ${short(chars[0].modelId)} and ${short(chars[1].modelId)} on the phone as backup` : '. If it stops, their on-device minds load as a backup'}` : `AI mode: Pip runs ${short(chars[0].modelId)}, Moss runs ${short(chars[1].modelId)}`);
+  logNote(m !== 'ai' ? 'Scripted demo (no AI)' : cl ? `Smart mode: Pip and Moss think in the cloud on free tiers${chars[0].engine ? `, with ${short(chars[0].modelId)} and ${short(chars[1].modelId)} on the phone as backup` : '. If it stops, their on-device minds load as a backup'}` : `AI mode: Pip runs ${short(chars[0].modelId)}, Moss runs ${short(chars[1].modelId)}`);
   loop();
 }
 pauseBtn.onclick = () => {
@@ -5253,6 +5293,7 @@ async function doMake(c, o, mk) {
   if (mk.assemble) return doAssemble(c, o, mk.assemble);
   if (mk.plan) return followPlan(c, o, mk.plan);
   if (mk.burn) return doBurn(c, o, mk.burn);
+  if (mk.cad) { const x = findCad(mk.cad); if (!x) return `${c.name} looked in the CAD library for "${mk.cad}", but there's no design by that name.`; const d = parseDesign(x.design); if (!d) return `${c.name} couldn't open the CAD design "${x.name}".`; mk = { ...mk, idea: x.name, design: d, name: x.name, fromPlan: 'CAD library' }; }
   const idea = mk.idea || 'something useful for the apartment', small = c.backend === 'cpu' && !cloudReady();
   // 0. circuits need know-how: if the idea calls for some the robot hasn't learned, it studies first (up to two chapters)
   const needs = circuitNeeds(idea);
@@ -5295,10 +5336,21 @@ async function doMake(c, o, mk) {
   }
   design = chk.d;                                         // whatever's still wrong, the checker fixes
   if (mk.name) design.name = mk.name;                    // a module named in a written plan keeps that name
+  // RoboCAD: the design is drawn up part by part, with real sizes, and saved in the CAD library
+  think(c, `Drawing up “${design.name}” in RoboCAD: ${design.parts.length} parts.`);
+  try { await cadDraw(c, design); } catch (e) { console.warn(e); }
+  const cadEntry = cadSave(design, c.name, mk.cadOnly ? 'designed in CAD' : 'designed to print');
   // the circuit, laid out as a real schematic and tested on the computer, then the drawings go to the paper printer
   const ver = verifyCircuit(design, chipLib), hasCir = Object.keys(ver.cir.comps).length > 1;
   if (hasCir) { screenSchematic(design, `${design.name}: ${ver.ok ? 'CIRCUIT WORKS' : 'CHECK CIRCUIT'}`); await sleep(2200); if (!ver.ok) chatAdd('ev', '', `⚡ The computer's circuit check on “${design.name}”: ${[...ver.faults, ...ver.notes][0] || 'something is off'}`); }
   try { if (hasCir) await printPaper({ kind: 'schematic', title: design.name, src: designText(design) }, c.name); await printPaper({ kind: 'parts', title: design.name, src: designText(design) }, c.name); } catch (e) { console.warn(e); }
+  if (mk.cadOnly) {
+    remember(c, 'did', `I designed "${design.name}" in RoboCAD (${design.parts.length} parts) and saved it in the CAD library. It can be printed any time with MAKE: print design ${design.name}.`, { imp: 6 });
+    remember(o, 'saw', `${c.name} designed "${design.name}" in RoboCAD.`);
+    learnKnow(c, `CAD design "${design.name}" (${idea}): ${designText(design).split('\n').filter(l => /^PART/.test(l)).slice(0, 8).join('; ')}`, `cad: ${design.name}`, 6);
+    chatAdd('ev', '', `📐 ${c.name} designed “${design.name}” in RoboCAD and saved it to the CAD library (${design.parts.length} parts)`);
+    return `${c.name} designed “${design.name}” in RoboCAD and saved it to the CAD library, ready to print.`;
+  }
   // keep it within the batteries in the cupboard
   let extra = design.parts.filter(p => p.type === 'battery').length - cells;
   while (extra-- > 0) { const i = design.parts.map(p => p.type).lastIndexOf('battery'); const gone = design.parts[i].id; design.parts.splice(i, 1); design.wires = design.wires.filter(w => !w.includes(gone)); design.parts.forEach(p => { if (p.ref === gone) { p.ref = design.parts[0].id; p.place = 'on'; } }); }
@@ -5564,6 +5616,83 @@ function showCircuit(m, d) {
     }
   });
 }
+/* ---------- RoboCAD: the design program on the computer ----------
+   Parts are drawn up one at a time in a CAD window (front, top, side and 3D views, with sizes), checked,
+   and saved in the CAD library. A saved design can be printed on the 3D printer any time, by the robots or by you. */
+let cadLib = [];
+DB.get('cad').then(v => { if (Array.isArray(v)) cadLib = v.filter(x => x && x.design && x.name).slice(-60); }).catch(() => {});
+const saveCad = () => DB.set('cad', cadLib.slice(-60));
+function cadSave(d, by, note) {
+  const text = designText(d), old = cadLib.find(x => x.name.toLowerCase() === d.name.toLowerCase());
+  if (old) { old.design = text; old.by = by; old.t = Date.now(); old.rev = (old.rev || 1) + 1; if (note) old.note = note; }
+  else cadLib.push({ id: Date.now() + Math.floor(Math.random() * 999), name: d.name, design: text, by, t: Date.now(), rev: 1, note: note || '' });
+  saveCad(); return old || cadLib[cadLib.length - 1];
+}
+const findCad = q => { q = String(q || '').toLowerCase().replace(/^(the|a|an|my|our)\s+/, '').replace(/\s+design$/, '').trim(); return cadLib.slice().reverse().find(x => x.name.toLowerCase() === q) || cadLib.slice().reverse().find(x => x.name.toLowerCase().includes(q) || (q.length > 3 && q.includes(x.name.toLowerCase()))); };
+// one frame of the CAD window on the computer screen: the first k parts placed, the newest highlighted in the list
+function screenCAD(d, k, msg) {
+  const g = scrCanvas.getContext('2d'), W = 512, H = 384, parts = d.parts.slice(0, k);
+  let views = [];
+  try { const dk = parseDesign(designText({ ...d, parts, wires: d.wires.filter(w => w.every(id => parts.some(p => p.id === id))), logic: [], outs: {}, comps: [], nets: [] })); if (dk && dk.parts.length) views = renderViews(dk, 150); } catch (e) { console.warn(e); }
+  g.fillStyle = '#0b1830'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#1d3a6b'; g.fillRect(0, 0, W, 24); g.fillStyle = '#cfe3ff'; g.font = 'bold 14px ui-monospace, Menlo, monospace'; g.fillText(`RoboCAD · ${trimTxt(d.name, 30)}`, 8, 17);
+  g.fillStyle = '#7fd0ff'; g.font = '12px ui-monospace, Menlo, monospace'; g.fillText(`${k}/${d.parts.length} parts`, W - 92, 17);
+  // the part list
+  g.fillStyle = '#10233f'; g.fillRect(0, 24, 150, H - 48);
+  const top = Math.max(0, k - 16);
+  d.parts.slice(top, top + 18).forEach((p, i) => { const n = top + i; g.fillStyle = n === k - 1 ? '#ffd36b' : n < k ? '#9fc3ea' : '#3b5a82'; g.fillText(trimTxt(`${p.id}: ${p.type}${p.mat && p.mat !== 'plastic' ? ' ' + p.mat : ''}`, 19), 6, 42 + i * 17); });
+  // four views with their sizes
+  views.forEach((v, i) => {
+    const x = 156 + (i % 2) * 178, y = 28 + Math.floor(i / 2) * 170;
+    g.drawImage(v.cv, x, y, 172, 150); g.strokeStyle = '#2c5288'; g.strokeRect(x, y, 172, 150);
+    g.fillStyle = '#cfe3ff'; g.font = '11px ui-monospace, Menlo, monospace'; g.fillText(`${v.name.toUpperCase()}${v.name !== '3D' ? ' · ' + (Math.round(v.span * 10) / 10) + ' cm across' : ''}`, x + 3, y + 162);
+  });
+  g.fillStyle = '#16305a'; g.fillRect(0, H - 24, W, 24); g.fillStyle = '#7fffb0'; g.font = '13px ui-monospace, Menlo, monospace'; g.fillText(trimTxt(msg || (k < d.parts.length ? `> add ${d.parts[k] ? d.parts[k].type : 'part'}…` : '> design complete'), 60), 8, H - 8);
+  scrTex.needsUpdate = true; screenTitle = `RoboCAD: designing "${d.name}" (${k} of ${d.parts.length} parts)`;
+}
+// draw a design up part by part (a few frames, so even a big machine takes only a few seconds)
+async function cadDraw(c, d) {
+  const n = d.parts.length, steps = Math.min(n, 7);
+  if (c) { c.anim = 'type'; c.animT = 3 + steps; }
+  for (let s = 1; s <= steps; s++) { screenCAD(d, Math.round(n * s / steps)); await sleep(650); }
+  screenCAD(d, n, `> saved to the CAD library · ${n} parts`); await sleep(900);
+}
+// the visitor's CAD library: look at any design from four sides, edit its text with a live preview, print it, or delete it
+function showCadLibrary(selId) {
+  openSheet('CAD library', b => {
+    b.append(el('p', 'hint', 'Designs drawn up on the computer in RoboCAD by Pip and Moss (and by you). Every part has a shape, a size in centimetres, a colour and a material; the computer checks them before they can be printed. Ask in the chat: "Moss, design a gear in CAD", or "Pip, print the gear design".'));
+    const nb = el('button', '', 'New design'); nb.type = 'button'; nb.onclick = () => showCadEditor(null); const bt0 = el('div', 'btns'); bt0.append(nb); b.append(bt0);
+    if (!cadLib.length) { b.append(el('p', 'hint', 'No designs yet.')); return; }
+    for (const x of cadLib.slice().reverse()) {
+      const it = el('div', 'sheetItem'), d = parseDesign(x.design);
+      it.append(el('div', '', x.name + (x.rev > 1 ? ` (rev ${x.rev})` : '')), el('div', 'meta', `by ${x.by} · ${ago(x.t)} · ${d ? d.parts.length : 0} parts${x.note ? ' · ' + x.note : ''}`));
+      if (d && (selId === x.id || cadLib.length <= 6)) { try { const vs = renderViews(d, 120), row = el('div', ''); row.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap'; for (const v of vs) { v.cv.style.cssText = 'width:23%;border-radius:4px;background:#f4f8fc'; row.append(v.cv); } it.append(row); } catch (e) { } }
+      const bt = el('div', 'mbtns'), vw = el('button', '', 'Look'), ed = el('button', '', 'Edit'), pr = el('button', '', 'Print on the 3D printer'), dl = el('button', '', 'Delete');
+      for (const q of [vw, ed, pr, dl]) q.type = 'button';
+      vw.onclick = () => showCadLibrary(x.id); ed.onclick = () => showCadEditor(x);
+      pr.onclick = async () => { if (printing) { toast('The 3D printer is busy; try again when it finishes'); return; } sheet.hidden = true; await visitorPrint(x.design, x.name); };
+      deleteConfirm(dl, 'Delete', () => { cadLib = cadLib.filter(y => y !== x); saveCad(); showCadLibrary(); });
+      bt.append(vw, ed, pr, dl); it.append(bt); b.append(it);
+    }
+  });
+}
+function showCadEditor(x) {
+  openSheet(x ? `RoboCAD: ${x.name}` : 'RoboCAD: new design', b => {
+    b.append(el('p', 'hint', 'One part per line. Shapes: block, plate, rod, cylinder, cone, sphere, wheel, gear, wedge, arm, pulley (and electronic parts like battery, motor, servo, led, button, speaker). Sizes in centimetres; place each part on, under, left of, right of, in front of or behind another; add a colour and a material (plastic, wood, glass, copper, steel, aluminium, rubber, ceramic, carbon, resin, silicone, magnetic), "turned 90" or "flipped".'));
+    const ta = document.createElement('textarea'); ta.rows = 12; ta.style.cssText = 'width:100%;font:13px ui-monospace,Menlo,monospace'; ta.value = x ? x.design : 'NAME: My Part\nPART base: block 8x8x2 blue plastic\nPART post: cylinder 2x6 red on base\nPART cap: sphere 3 yellow rubber on post';
+    const prev = el('div', ''), msg = el('p', 'hint'); prev.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin-top:6px';
+    let tm = 0;
+    const upd = () => { clearTimeout(tm); tm = setTimeout(() => { prev.innerHTML = ''; const d = parseDesign(ta.value); if (!d || !d.parts.length) { msg.textContent = 'No parts yet: write a line starting with PART.'; return; } const chk = checkDesign(d); msg.textContent = `${d.parts.length} parts.` + (chk.notes.length ? ' The checker says: ' + chk.notes.slice(0, 3).join('; ') : ' The checker is happy.'); try { for (const v of renderViews(chk.d, 150)) { v.cv.style.cssText = 'width:48%;border-radius:4px;background:#f4f8fc'; prev.append(v.cv); } } catch (e) { msg.textContent += ' (preview failed: ' + e.message + ')'; } }, 450); };
+    ta.oninput = upd;
+    const bt = el('div', 'btns'), sv = el('button', '', 'Save to the library'), pr = el('button', '', 'Save and print'), bk = el('button', '', '← Library');
+    for (const q of [sv, pr, bk]) q.type = 'button';
+    const save = () => { const d = parseDesign(ta.value); if (!d || !d.parts.length) { toast('Add at least one PART line'); return null; } const chk = checkDesign(d); if (x && x.name !== chk.d.name) x.name = chk.d.name; const e = cadSave(chk.d, firstCap(visitorRef()), x ? x.note : 'drawn by hand'); toast(`Saved “${e.name}” to the CAD library`); return e; };
+    sv.onclick = () => { if (save()) showCadLibrary(); };
+    pr.onclick = async () => { const e = save(); if (!e) return; if (printing) { toast('Saved. The 3D printer is busy, so print it from the library when it finishes'); return; } sheet.hidden = true; await visitorPrint(e.design, e.name); };
+    bk.onclick = () => showCadLibrary();
+    bt.append(sv, pr, bk); b.append(ta, bt, msg, prev); upd();
+  });
+}
 async function visitorPrint(text, name) {
   const d0 = parseDesign(text); if (!d0) { toast("That design didn't have any parts I could read"); return; }
   const chk = checkDesign(d0), d = chk.d; if (chk.fixes.length) toast('The computer fixed: ' + chk.fixes.join(', '), 5000);
@@ -5572,19 +5701,65 @@ async function visitorPrint(text, name) {
   toast(`Printing ${m.name}…`);
   const r = await printMake(m); if (r !== true) toast(`Couldn't print: ${r || 'the printer is busy'}`); else { toast(`${m.name} is printed`); const t = `${firstCap(visitorRef())} 3D printed "${m.name}".`; events.push({ text: t, left: 2 }); transcript.push({ who: 'Event', text: t }); if (transcript.length > 30) transcript.shift(); }
 }
-/* ---------- Smart mode: optional free cloud minds on the visitor's own Cloudflare Worker ---------- */
+/* ---------- Smart mode: free cloud minds, from free API keys kept only on this device, and/or the visitor's own Cloudflare Worker ---------- */
+// No provider is free *and* unlimited, so the robots use several free tiers in turn: when one runs out for the day
+// (or for the minute), the next one takes over, and when all are used up the on-device minds carry on.
+// Keys are saved in this browser only; they never go into the app's code or the GitHub repo.
+const PROVIDERS = [
+  { id: 'groq', name: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b', extra: { reasoning_effort: 'low' }, keyUrl: 'https://console.groq.com/keys', note: 'very fast; about 1,000 turns a day' },
+  { id: 'gemini', name: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-flash-lite-latest', extra: {}, keyUrl: 'https://aistudio.google.com/apikey', note: 'Flash-Lite: about 500 turns a day' },
+  { id: 'mistral', name: 'Mistral', url: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest', extra: {}, keyUrl: 'https://console.mistral.ai/api-keys', note: 'free mode; limits shown in your Mistral account' },
+  { id: 'openrouter', name: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free', extra: {}, keyUrl: 'https://openrouter.ai/keys', note: 'free models; 50 turns a day' }
+];
+const provKey = p => String(store.get('key_' + p.id, '') || '').trim();
+const provModel = p => String(store.get('model_' + p.id, '') || '').trim() || p.model;
+const provDown = {};   // provider id → time it can be tried again
 let cloudDownUntil = 0, cloudNote = '';
 const cloudUrl = () => String(store.get('cloudUrl', '') || '').trim();
-const cloudReady = () => store.get('cloudOn', 'off') === 'on' && /^https:\/\//.test(cloudUrl()) && navigator.onLine !== false && Date.now() > cloudDownUntil;
-async function cloudCall(body, ms = 30000) {
+const cloudSources = () => [...PROVIDERS.filter(provKey).map(p => p.id), ...(/^https:\/\//.test(cloudUrl()) ? ['worker'] : [])];
+const cloudReady = () => store.get('cloudOn', 'off') === 'on' && cloudSources().some(id => !(provDown[id] > Date.now())) && navigator.onLine !== false && Date.now() > cloudDownUntil;
+// each robot starts from a different provider, so Pip and Moss stay two different minds
+const cloudOrder = who => { const ids = cloudSources(); const pref = who === 'moss' ? ['gemini', 'mistral', 'groq', 'openrouter', 'worker'] : ['groq', 'mistral', 'gemini', 'openrouter', 'worker']; return pref.filter(id => ids.includes(id)); };
+async function fetchJSON(url, opts, ms) {
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms);
-  try {
-    const r = await fetch(cloudUrl(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.error) { const e = new Error(j.error || `the Worker answered ${r.status}`); e.quota = !!j.quota || r.status === 429; throw e; }
-    return j;
-  } catch (e) { if (e.name === 'AbortError') throw new Error('the cloud took longer than 30 seconds'); throw e; }
+  try { const r = await fetch(url, { ...opts, signal: ctl.signal }); const j = await r.json().catch(() => ({})); return { r, j }; }
+  catch (e) { if (e.name === 'AbortError') throw new Error(`no answer within ${Math.round(ms / 1000)} seconds`); throw new Error(navigator.onLine === false ? 'offline' : 'could not connect (network, or the provider blocked the browser)'); }
   finally { clearTimeout(tm); }
+}
+async function callProvider(p, body, ms) {
+  const { r, j } = await fetchJSON(p.url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + provKey(p), ...(p.id === 'openrouter' ? { 'HTTP-Referer': location.origin, 'X-Title': 'Pip and Moss' } : {}) },
+    body: JSON.stringify({ model: provModel(p), messages: body.messages, max_tokens: (body.max_tokens || 220) + (p.id === 'groq' ? 300 : 0), temperature: body.temperature ?? .8, ...p.extra }) }, ms);
+  if (!r.ok) {
+    const msg = (j.error && (j.error.message || j.error)) || (Array.isArray(j) && j[0] && j[0].error && j[0].error.message) || `answered ${r.status}`;
+    const e = new Error(`${p.name}: ${trimTxt(String(msg), 120)}`); e.status = r.status;
+    e.quota = r.status === 429 || /quota|rate.?limit|exhaust|limit reached/i.test(msg); e.daily = /day|daily|per.?day|RPD|TPD|quota/i.test(msg); throw e;
+  }
+  const ch = j.choices && j.choices[0], text = ch && ch.message && (ch.message.content || '');
+  if (!text) throw Object.assign(new Error(`${p.name}: empty reply`), { soft: true });
+  return { text: String(text).replace(/<think>[\s\S]*?<\/think>/g, '').trim(), model: `${p.name} ${provModel(p).split('/').pop()}` };
+}
+async function callWorker(body, ms) {
+  const { r, j } = await fetchJSON(cloudUrl(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }, ms);
+  if (!r.ok || j.error) { const e = new Error(j.error || `the Worker answered ${r.status}`); e.quota = !!j.quota || r.status === 429; e.daily = e.quota; throw e; }
+  return j;
+}
+async function cloudCall(body, ms = 30000) {
+  if (body.ping) return { models: { pip: cloudOrder('pip').join(' → '), moss: cloudOrder('moss').join(' → ') } };
+  const tried = [];
+  for (const id of cloudOrder(body.who)) {
+    if (provDown[id] > Date.now()) continue;
+    try { const j = id === 'worker' ? await callWorker(body, ms) : await callProvider(PROVIDERS.find(p => p.id === id), body, ms); return j; }
+    catch (e) {
+      tried.push(e);
+      if (e.soft) continue;
+      // per-minute limits: a short rest; daily limits: until tomorrow (UTC); other errors: 5 minutes
+      if (e.quota && e.daily) { const d = new Date(); d.setUTCHours(24, 0, 30, 0); provDown[id] = d.getTime(); }
+      else provDown[id] = Date.now() + (e.quota ? 65e3 : e.status === 401 || e.status === 403 ? 6 * 3600e3 : 5 * 60e3);
+      window.__addDiag && window.__addDiag(`Smart mode: ${e.message}; trying the next one`);
+    }
+  }
+  const e = new Error(tried.length ? tried.map(x => x.message).join(' · ') : 'every free cloud mind is resting');
+  e.quota = tried.length > 0 && tried.every(x => x.quota); e.soft = tried.length > 0 && tried.every(x => x.soft); throw e;
 }
 async function cloudDecide(c, o) {
   c.cloudTurn = true; let msgs;
@@ -5605,8 +5780,8 @@ const hardTurn = c => pendingFor(c).length > 0 || events.some(e => e.left > 0);
 function cloudFailed(e) {
   const quota = e && e.quota, now = Date.now();
   if (e && e.soft) { window.__addDiag && window.__addDiag('Smart mode: ' + e.message + ', so this turn used the on-device mind'); return; }
-  if (quota) { const d = new Date(); d.setUTCHours(24, 0, 30, 0); cloudDownUntil = d.getTime(); } else cloudDownUntil = now + 5 * 60e3;
-  const why = quota ? "today's free cloud allowance is used up (it resets at midnight UTC)" : `the cloud didn't answer (${trimTxt(e && e.message ? e.message : e, 80)})`;
+  const next = Math.min(...cloudSources().map(id => provDown[id] || 0)); cloudDownUntil = next > now ? next : now + 60e3;
+  const why = quota ? `the free cloud allowances are used up for now (back ${cloudDownUntil - now > 3600e3 ? 'after midnight UTC' : 'in a minute or so'})` : `the cloud didn't answer (${trimTxt(e && e.message ? e.message : e, 140)})`;
   window.__addDiag && window.__addDiag('Smart mode: ' + why);
   if (cloudNote !== why) { cloudNote = why; logNote(`Smart mode paused: ${why}. Using the on-device minds for now.`); }
   const st = $('#cloudState'); if (st) st.textContent = 'Paused: ' + why + '.';
@@ -5821,16 +5996,33 @@ async function unloadAll() {
 {
   const u = $('#cloudUrl'), on = $('#cloudOn'), st = $('#cloudState');
   u.value = cloudUrl(); on.value = store.get('cloudOn', 'off') === 'on' ? 'on' : 'off';
-  const show = () => { st.textContent = on.value !== 'on' ? 'Off. The robots use their on-device minds.' : !/^https:\/\//.test(u.value.trim()) ? 'Paste your Worker address (it starts with https://) to use smart mode.' : 'On. The cloud is used whenever it answers.'; };
+  const show = () => { st.textContent = on.value !== 'on' ? 'Off. The robots use their on-device minds.' : !cloudSources().length ? 'Paste at least one free key (or your Worker address) to use smart mode.' : `On. Pip: ${cloudOrder('pip').join(' → ')}. Moss: ${cloudOrder('moss').join(' → ')}. Then the on-device minds.`; };
+  const pk = $('#provKeys'); pk.innerHTML = '';
+  for (const p of PROVIDERS) {
+    const mkEl = (t, c) => { const x = document.createElement(t); x.className = c; return x; }, row = mkEl('div', 'provRow'), lab = mkEl('label', 'pick'), inp = document.createElement('input'), mod = document.createElement('input');
+    lab.append(document.createTextNode(`${p.name} key (${p.note}) `)); const a = document.createElement('a'); a.href = p.keyUrl; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'get a free key'; lab.append(a, inp);
+    inp.type = 'password'; inp.autocomplete = 'off'; inp.placeholder = 'paste key'; inp.value = provKey(p);
+    inp.onchange = () => { store.set('key_' + p.id, inp.value.trim()); delete provDown[p.id]; cloudDownUntil = 0; show(); toast(inp.value.trim() ? `${p.name} key saved on this device` : `${p.name} key removed`); };
+    const ml = mkEl('label', 'pick small'); ml.append(document.createTextNode('model'), mod); mod.value = provModel(p); mod.autocomplete = 'off';
+    mod.onchange = () => { store.set('model_' + p.id, mod.value.trim() === p.model ? '' : mod.value.trim()); delete provDown[p.id]; toast(`${p.name} model: ${provModel(p)}`); };
+    row.append(lab, ml); pk.append(row);
+  }
   u.addEventListener('change', () => { const v = u.value.trim().replace(/\/+$/, ''); u.value = v; store.set('cloudUrl', v); cloudDownUntil = 0; show(); toast(v ? 'Worker address saved' : 'Worker address cleared'); });
   on.onchange = () => { store.set('cloudOn', on.value); cloudDownUntil = 0; show(); toast(on.value === 'on' ? 'Smart mode on' : 'Smart mode off'); };
   const rt = $('#cloudRoute'); rt.value = store.get('cloudRoute', 'all') === 'hard' ? 'hard' : 'all';
   rt.onchange = () => { store.set('cloudRoute', rt.value); toast(rt.value === 'hard' ? 'The cloud handles the harder turns' : 'The cloud handles every turn'); };
   $('#cloudTest').onclick = async () => {
-    if (!/^https:\/\//.test(u.value.trim())) { toast('Paste your Worker address first'); return; }
-    store.set('cloudUrl', u.value.trim().replace(/\/+$/, '')); st.textContent = 'Testing…';
-    try { const j = await cloudCall({ ping: 1 }, 15000); cloudDownUntil = 0; st.textContent = `Connected. Pip: ${j.models && j.models.pip || '?'}, Moss: ${j.models && j.models.moss || '?'}.`; toast('Smart mode Worker is working'); }
-    catch (e) { st.textContent = `Couldn't reach it: ${e.message}. Check the address, and that the Worker allows this page.`; toast("Couldn't reach the Worker"); }
+    if (!cloudSources().length) { toast('Paste a free key or your Worker address first'); return; }
+    st.textContent = 'Testing each one…'; const out = [];
+    for (const id of cloudSources()) {
+      const t0 = performance.now();
+      try {
+        const msgs = [{ role: 'user', content: 'Say hello in five words.' }];
+        const j = id === 'worker' ? await callWorker({ ping: 1 }, 15000) : await callProvider(PROVIDERS.find(p => p.id === id), { messages: msgs, max_tokens: 20 }, 20000);
+        delete provDown[id]; out.push(`✅ ${id === 'worker' ? 'Worker' : j.model}: answered in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+      } catch (e) { out.push(`❌ ${id === 'worker' ? 'Worker: ' + e.message : e.message}`); }
+    }
+    cloudDownUntil = 0; st.textContent = out.join('\n'); st.style.whiteSpace = 'pre-line';
   };
   show();
 }
@@ -5853,7 +6045,7 @@ function loadFail(msg) {
 goBtn.onclick = async () => {
   if (cloudReady() && store.get('cloudRoute', 'all') === 'all') {
     goBtn.disabled = true; status('Checking your smart mode Worker…');
-    try { await cloudCall({ ping: 1 }, 15000); goBtn.disabled = false; status('Smart mode is on: the robots think in the cloud, on your free Worker.'); toast('Pip and Moss are awake. Smart mode is on!'); begin('ai'); return; }
+    try { await cloudCall({ ping: 1 }, 15000); goBtn.disabled = false; status(`Smart mode is on: the robots think in the cloud (Pip: ${cloudOrder('pip').join(' → ')}; Moss: ${cloudOrder('moss').join(' → ')}).`); toast('Pip and Moss are awake. Smart mode is on!'); begin('ai'); return; }
     catch (e) { goBtn.disabled = false; cloudFailed(e); toast("Smart mode didn't answer, so the on-device minds will be used", 4000); }
   }
   if (aiBackend === 'native') {
@@ -6157,8 +6349,34 @@ function showProjectPages(id) {
     p.pages.forEach((x, i) => { b.append(el('div', 'meta', `${isShort(p) ? 'Version' : 'Page'} ${i + 1} · ${x.by} · ${ago(x.t)}`), el('div', 'page', x.text)); for (const n of p.notes.filter(z => z.page === i + 1)) b.append(el('p', 'pjnote', `📝 ${n.by === 'visitor' ? 'You' : n.by}: ${n.text}`)); });
   });
 }
+// watching the computer screen: a little live window pops up while a robot works at the computer (tap it for a big view)
+let scrPipMode = store.get('scrPip', 'auto'), scrVer = -1, scrSeenT = 0, scrPipShut = 0;
+function scrMirror(cv) { const g = cv.getContext('2d'); g.drawImage(scrCanvas, 0, 0, cv.width, cv.height); }
+function scrPipTick() {
+  const pip = $('#scrPip'); if (!pip) return;
+  if (scrTex.version !== scrVer) { scrVer = scrTex.version; scrSeenT = performance.now(); scrMirror(pip.firstElementChild); const user = chars.find(c => c.g.position.distanceTo(new THREE.Vector3(-3.95, .93, 1.45)) < 1.1); $('#scrPipCap').textContent = `${user ? user.name + ' at the computer' : 'Computer'}: ${trimTxt(screenTitle, 60)}`; }
+  const want = scrPipMode === 'always' || (scrPipMode === 'auto' && performance.now() - scrSeenT < 25000 && scrSeenT > scrPipShut && scrSeenT > 0 && scrVer > 1);
+  if (pip.hidden === want) pip.hidden = !want;
+}
+setInterval(scrPipTick, 250);
+$('#scrPip').onclick = e => { if (e.target.id === 'scrPipX') { scrPipShut = performance.now(); $('#scrPip').hidden = true; return; } showScreen(); };
+function showScreen() {
+  openSheet('The computer screen (live)', b => {
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 768; cv.style.cssText = 'width:100%;height:auto;border-radius:8px;background:#000;image-rendering:auto';
+    const cap = el('p', 'hint'); b.append(cv, cap);
+    let v = -1; const iv = setInterval(() => { if (!cv.isConnected || sheet.hidden) { clearInterval(iv); return; } if (scrTex.version !== v) { v = scrTex.version; scrMirror(cv); cap.textContent = 'Showing: ' + screenTitle; } }, 200);
+    const bt = el('div', 'btns'), sel = document.createElement('select');
+    for (const [k, t] of [['auto', 'Pop up a little screen while they use the computer'], ['always', 'Always show the little screen'], ['off', 'Never pop it up']]) { const o = document.createElement('option'); o.value = k; o.textContent = t; sel.append(o); }
+    sel.value = scrPipMode; sel.onchange = () => { scrPipMode = sel.value; store.set('scrPip', sel.value); };
+    const lib = el('button', '', 'RoboCAD library'); lib.type = 'button'; lib.onclick = () => showCadLibrary();
+    const hist = el('button', '', 'What they looked up'); hist.type = 'button'; hist.onclick = () => showComputer();
+    bt.append(lib, hist); b.append(bt, sel);
+  });
+}
 function showComputer() {
-  openSheet('The computer: what they looked up', b => {
+  openSheet('The computer', b => {
+    const bt = el('div', 'btns'), sc = el('button', '', 'Watch the screen'), cb = el('button', '', `RoboCAD library (${cadLib.length} design${cadLib.length === 1 ? '' : 's'})`), nb = el('button', '', 'New CAD design'); sc.type = cb.type = nb.type = 'button';
+    sc.onclick = () => showScreen(); cb.onclick = () => showCadLibrary(); nb.onclick = () => showCadEditor(null); bt.append(sc, cb, nb); b.append(bt, el('h3', '', 'What they looked up'));
     if (!browse.length) { b.append(el('p', 'hint', "They haven't used the internet yet. Try asking: \"Moss, look up the Rideau Canal\".")); return; }
     for (const x of browse.slice().reverse()) {
       const it = el('div', 'sheetItem');
@@ -6268,6 +6486,7 @@ $('#mkRestock').onclick = () => { setCells(CELLS_MAX); renderWorkshop(); toast('
 { let near = false; $('#mkView').onclick = () => { near = !near; const [tp, tt] = near ? [new THREE.Vector3(2.75, 1.75, 3.55), new THREE.Vector3(4.3, 0.95, 3.0)] : [new THREE.Vector3(7.5, 6.5, 9), new THREE.Vector3(-.3, 1, -.8)]; camTw = { t: 0, fp: camera.position.clone(), ft: controls.target.clone(), tp, tt }; $('#mkView').textContent = near ? 'Back to the room view' : 'Go over to the workbench'; }; }
 $('#mkTplGo').onclick = () => { if (printing) { toast('The printer is busy'); return; } const v = $('#mkTpl').value; visitorPrint(v.startsWith('c:') ? CIRCUIT_TEMPLATES[v.slice(2)] : MAKE_TEMPLATES[v]); };
 $('#mkGlueRestock').onclick = () => { setGlue(GLUE_MAX); toast('A fresh bottle of super glue'); events.push({ text: `${firstCap(visitorRef())} put fresh super glue on the workbench.`, left: 1 }); };
+$('#mkCad').onclick = () => showCadLibrary();
 $('#mkAsmGo').onclick = async () => {
   const a = makes.find(m => String(m.id) === $('#mkAsmA').value), b = makes.find(m => String(m.id) === $('#mkAsmB').value);
   if (!a || !b || a === b) { toast('Pick two different things'); return; }
@@ -6448,7 +6667,7 @@ async function runLabAction(c, act) {
 renderMem(); loadMinds(); loadProjects(); loadLibrary(); loadBrowse(); loadMakes().then(() => initPhysics()).catch(e => console.warn(e));
 
 
-if (/[?&]debug\b/.test(location.search)) window.__pm = { THREE, camera, controls, scene, chars, renderer, doMusic, parseMusic, radio, printPaper, showPrintouts, renderPrintout, doCAD, doStudy, showTypewriter, showComputer, showShelf, visitorPrint, doMake, toggleMake, makeSTL, glueMakes, pressMake, showCircuit, learnKnow, circuitSkills, showWorkshop, makeTime, recoverAI, begin, lookCloser, endCloseUp, setMainView, doHands, parseHands, syncMakeSpots, get closeUp() { return closeUp; }, get running() { return running; }, get transcript() { return transcript; }, setBackend: (b, m) => { aiBackend = b; if (m) aiMode = m; }, get aiState() { return { aiBackend, aiMode, LITE, IGPU, GPU_NAME }; }, get glue() { return glue; }, get makes() { return makes; }, get library() { return library; }, assembleMakes, doAssemble, followPlan, doBurn, burnFrom, deleteMake, setMute, soundParts, verifyCircuit, parseDesign, get chipLib() { return chipLib; }, PHYS, PROPS, physStep, setPhysics, think, say, readBoard, pinPrintout, showBoard, get printouts() { return printouts; }, get projects() { return projects; } };   // for testing only
+if (/[?&]debug\b/.test(location.search)) window.__pm = { THREE, camera, controls, scene, chars, renderer, doMusic, parseMusic, radio, printPaper, showPrintouts, renderPrintout, doCAD, doStudy, showTypewriter, showComputer, showShelf, visitorPrint, doMake, toggleMake, makeSTL, glueMakes, pressMake, showCircuit, learnKnow, circuitSkills, showWorkshop, makeTime, recoverAI, begin, lookCloser, endCloseUp, setMainView, doHands, parseHands, syncMakeSpots, get closeUp() { return closeUp; }, get running() { return running; }, get transcript() { return transcript; }, setBackend: (b, m) => { aiBackend = b; if (m) aiMode = m; }, get aiState() { return { aiBackend, aiMode, LITE, IGPU, GPU_NAME }; }, get glue() { return glue; }, get makes() { return makes; }, get library() { return library; }, assembleMakes, doAssemble, followPlan, doBurn, burnFrom, deleteMake, setMute, soundParts, verifyCircuit, parseDesign, get chipLib() { return chipLib; }, PHYS, PROPS, physStep, setPhysics, think, say, readBoard, pinPrintout, showBoard, useComputer, cadDraw, screenCAD, showCadLibrary, showCadEditor, cloudCall, get cadLib() { return cadLib; }, provDown, get printouts() { return printouts; }, get projects() { return projects; } };   // for testing only
 const engSel = $('#engine'); if (!LLAMA) engSel.querySelector('option[value=native]').remove(); engSel.value = aiBackend;
 engSel.onchange = async () => {
   aiBackend = engSel.value; store.set('engine', aiBackend); running = false; await unloadAll(); loadedKey = '';
@@ -6476,7 +6695,7 @@ function diagText() {
     `Device: ${navigator.deviceMemory ? navigator.deviceMemory + ' GB RAM (reported)' : 'RAM not reported'} · ${PHONE ? 'phone' : 'computer'} · graphics chip: ${GPU_NAME ? trimTxt(GPU_NAME.replace(/^ANGLE \(|\)$/g, ''), 70) : 'unknown'}${IGPU ? ' (built-in, shares memory)' : ''} · WebGPU ${navigator.gpu ? 'yes' : 'no'}`,
     `AI: ${aiBackend === 'native' ? 'native llama.cpp (app)' : aiBackend === 'cpu' ? 'phone processor (llama.cpp in the browser)' : 'graphics chip (WebGPU), ' + aiMode + ' mode'} · ${loadedKey ? 'models ' + short(chars[0].modelId) + ' + ' + short(chars[1].modelId) : 'not loaded'}${curModel ? ' · awake: ' + short(curModel) : ''} · ${running ? 'running' : 'stopped'}${aiBusy ? ' · thinking' : ''}`,
     `Voices: ${voiceMode} · sound ${actx ? actx.state : 'not started yet (tap the screen)'} · retro voice ${SamJs ? 'loaded' : samLoad ? 'loading' : 'not loaded'}${VOX ? ' · app voices ' + (voxInfo ? (voxInfo.ready ? (voxInfo.voices || []).length + ' English' : 'unavailable') : 'starting') : ''}`,
-    `Smart mode: ${store.get('cloudOn', 'off') === 'on' ? (cloudUrl() ? (cloudReady() ? 'on' : 'paused' + (cloudNote ? ' (' + cloudNote + ')' : '')) : 'on, but no Worker address') : 'off'} · library: Pip ${chars[0].mind.know.length}, Moss ${chars[1].mind.know.length} pieces`,
+    `Smart mode: ${store.get('cloudOn', 'off') === 'on' ? (cloudSources().length ? (cloudReady() ? 'on (' + cloudSources().join(', ') + ')' : 'paused' + (cloudNote ? ' (' + cloudNote + ')' : '')) : 'on, but no keys or Worker address') : 'off'} · library: Pip ${chars[0].mind.know.length}, Moss ${chars[1].mind.know.length} pieces`,
     `AI processor cores: ${window.crossOriginIsolated ? 'all (multi-thread)' : 'one (single-thread)'} · ${navigator.hardwareConcurrency || '?'} cores on this ${DEV}`,
     `Crashes (last 6 h): ${cr.length ? '\n  ' + cr.join('\n  ') : 'none'}`
   ].join('\n');
