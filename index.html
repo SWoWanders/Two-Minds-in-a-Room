@@ -152,7 +152,7 @@ window.__diag = { errors: [], t0: Date.now() };
     <details id="mkBox">
       <summary>Workshop · 3D printer</summary>
       <p class="hint">Pip and Moss design things from simple parts and print them layer by layer: shapes, wheels, gears and pulleys, plus lights, motors, switches and little chips joined by wires printed in conductive filament. A battery makes them work. Ask in the chat ("Moss, 3D print a lighthouse") or print one yourself. Tap or click a printed thing in the room to press its button or flip its switch.</p>
-      <div class="btns"><button type="button" id="mkView">Go over to the workbench</button><button type="button" id="mkCad">RoboCAD library</button></div>
+      <div class="btns"><button type="button" id="mkView">Go over to the workbench</button><button type="button" id="mkCad">RoboCAD library</button><button type="button" id="mkChips">Chip Lab</button></div>
       <p class="hint" id="mkCells"></p>
       <div class="btns"><button type="button" id="mkRestock">Restock the battery cupboard</button><button type="button" id="mkGlueRestock">Fresh super glue</button></div>
       <details style="margin-top:8px" id="mkGlueBox"><summary>Glue two printed things together</summary>
@@ -786,8 +786,8 @@ function findPose(str) {
   const s = (str || '').toLowerCase().replace(/[\s_-]/g, '');
   return [...POSE_NAMES].sort((a, b) => b.length - a.length).find(n => s.includes(n)) || null;
 }
-const COMMANDS = ['search', 'weather', 'books', 'archive', 'onthisday', 'schematic', 'cad'];
-const CSYN = { look: 'search', lookup: 'search', wiki: 'search', wikipedia: 'search', google: 'search', find: 'search', research: 'search', book: 'books', library: 'books', forecast: 'weather', history: 'onthisday', today: 'onthisday', internetarchive: 'archive', draw: 'schematic', robocad: 'cad', model: 'cad', print: 'schematic', plans: 'schematic', blueprint: 'schematic', diagram: 'schematic' };
+const COMMANDS = ['search', 'weather', 'books', 'archive', 'onthisday', 'schematic', 'cad', 'chip'];
+const CSYN = { look: 'search', lookup: 'search', wiki: 'search', wikipedia: 'search', google: 'search', find: 'search', research: 'search', book: 'books', library: 'books', forecast: 'weather', history: 'onthisday', today: 'onthisday', internetarchive: 'archive', draw: 'schematic', robocad: 'cad', model: 'cad', chiplab: 'chip', ic: 'chip', print: 'schematic', plans: 'schematic', blueprint: 'schematic', diagram: 'schematic' };
 function parseComputer(s) {
   if (!s) return null;
   s = String(s).replace(/[*"`<>]/g, '').replace(/\s+/g, ' ').trim();
@@ -906,7 +906,7 @@ function planGrammar(o) {
     "wd ::= [a-zA-Z] [a-zA-Z ,'-]{0,40}",
     'pts ::= pt (("-" | "~" | " / ") pt){1,30}',
     'pt ::= "(" [0-9] [0-9]? [0-9]? "," [0-9] [0-9]? [0-9]? ")"',
-    'computer ::= "COMPUTER: " ("none" | "onthisday" | ("search " | "weather " | "books " | "archive " | "schematic " | "cad ") [^\\n]{2,40}) "\\n"',
+    'computer ::= "COMPUTER: " ("none" | "onthisday" | ("search " | "weather " | "books " | "archive " | "schematic " | "cad " | "chip ") [^\\n]{2,40}) "\\n"',
     `project ::= "PROJECT: " ("none" | "read the board" | ("write " | "review ") [0-9] [0-9]? [0-9]? | "start a " (${galt(KIND_LIST)}) " about " [^\\n]{3,60}) "\\n"`,
     'music ::= "MUSIC: " ("none" | "radio off" | "radio on " [1-5]) "\\n"',
     'musicold ::= "MUSIC: " ("none" | "radio off" | "radio on " [1-5] | "play " rom (" " rom){1,7} (" in " sty)? (" on " dsc)? (" leslie " ("stop" | "slow" | "fast"))? (" voice " ("plain" | "wavy" | "blend"))? (" sustain " ("short" | "medium" | "long"))? (" melody " [1-8] (" " [1-8]){2,15})?) "\\n"',
@@ -914,7 +914,7 @@ function planGrammar(o) {
     `sty ::= ${galt(MUSIC_STYLES.slice(1))}`,
     `dsc ::= ${galt(MUSIC_DISCS)}`,
     'study ::= "STUDY: " ("none" | "book " [1-9] [0-9]?) "\\n"',
-    'make ::= "MAKE: " ("none" | "design a " [^\\n]{3,50} | "print design " [^\\n]{2,40} | "glue " [^\\n]{3,60} | "assemble " [^\\n]{3,90} | "build plan " [0-9] [0-9]? | "burn a chip from " [^\\n]{2,40}) "\\n"'
+    'make ::= "MAKE: " ("none" | "design a " [^\\n]{3,50} | "print design " [^\\n]{2,40} | "print chip " [^\\n]{2,30} | "glue " [^\\n]{3,60} | "assemble " [^\\n]{3,90} | "build plan " [0-9] [0-9]? | "burn a chip from " [^\\n]{2,40}) "\\n"'
   ].join('\n');
 }
 // Step 2: one spoken line.
@@ -1239,9 +1239,9 @@ function limitToSkills(d0, gives) {
     d.parts.forEach(p => { if (gone.has(p.ref)) { p.ref = d.parts.indexOf(p) ? first.id : null; p.place = p.ref ? 'on' : null; } });
     d.wires = d.wires.filter(w => !gone.has(w[0]) && !gone.has(w[1]));
   }
-  const canLogic = gives.has('chip logic') && d.parts.some(p => p.type === 'chip' && p.kind === 'logic');
+  const canLogic = gives.has('chip logic') && d.parts.some(p => p.type === 'chip' && (p.kind === 'logic' || p.kind === 'burned'));
   const known = new Set(['0', '1', ...d.parts.filter(p => INPUT_PARTS.includes(p.type)).map(p => p.id)]);
-  d.logic = d.logic.filter(L => { const ok = canLogic && (L.op === 'OR' && L.args[1] === '0' ? true : gives.has(L.op)) && (L.op === 'CLOCK' || L.args.every(a => known.has(a))); if (ok) known.add(L.name); else dropped.push(L.op + ' logic'); return ok; });
+  d.logic = d.logic.filter(L => { const ok = canLogic && (L.op === 'OR' && L.args[1] === '0' ? true : (L.op === 'CHIP' ? !!LOGIC_CHIPS[L.chip] : gives.has(L.op))) && (L.op === 'CLOCK' || L.args.every(a => known.has(a))); if (ok) { known.add(L.name); (L.outs || []).forEach(x => known.add(x)); } else dropped.push(L.op + ' logic'); return ok; });
   for (const [o, n] of Object.entries(d.outs)) if (!canLogic || !known.has(n) || !d.parts.some(p => p.id === o)) { delete d.outs[o]; dropped.push('a chip output'); }
   return { d, dropped: [...new Set(dropped)] };
 }
@@ -1257,18 +1257,133 @@ function circuitTemplateFor(idea) {
   return /door|bell|ring/.test(t) ? 'doorbell' : /clap|toggle/.test(t) ? 'clapper' : /lock|safe|two key|puzzle|xor|game/.test(t) ? 'twokey' : /night ?light|quiet|nap|sleep/.test(t) ? 'nightlight' : 'guard';
 }
 // work out every signal for one moment: inputs → logic lines in order → outputs. st keeps flip-flop memory between moments.
-function evalLogic(d, inputs, st, t) {
+/* ---------- The Chip Lab: chips designed from gates and from other chips, as in Robot Odyssey's Innovation Lab ----------
+   A chip has up to 8 input pins and 8 output pins. Inside: gates, flip-flops, clocks, and other chips (nested as deep as you like,
+   but never inside themselves). A chip is pure digital logic: it needs power (vcc, gnd) and drives its outputs like any 74HC chip,
+   so in a machine it connects to buttons, sensors, motors, lights, speakers and servos through the usual wiring.
+   Text form:
+     CHIP: Full Adder
+     IN: a, b, cin
+     OUT: s, cout
+     s1, c1 = halfadder(a, b)
+     s, c2 = halfadder(s1, cin)
+     cout = c1 OR c2                                                       */
+const LOGIC_CHIPS = {};                         // the chip library (the app keeps its saved chips here)
+const chipId = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 16);
+const CALL_RE = /^([a-z][a-z0-9_]*(?:\s*,\s*[a-z][a-z0-9_]*)*)\s*=\s*([a-z][a-z0-9 _-]{0,24}?)\s*\(([^)]*)\)(?:\s+in\s+([a-z][a-z0-9_]*))?\s*$/i;
+// "s, c = halfadder(a, b)" → one CHIP logic line (its outputs are named in order)
+function parseCall(line, known) {
+  const m = String(line || '').trim().match(CALL_RE); if (!m) return null;
+  const outs = m[1].split(',').map(x => x.trim().toLowerCase()).filter(Boolean), id = chipId(m[2]), args = m[3].split(',').map(x => x.trim().toLowerCase().replace(/[^a-z0-9_]/g, '')).filter(Boolean);
+  if (LOGIC_OPS[String(m[2]).toUpperCase()]) return null;
+  return { name: outs[0], op: 'CHIP', chip: id, args, outs, part: m[4] ? m[4].toLowerCase() : undefined };
+}
+// does chip `id` use chip `target` anywhere inside it? (a chip can't contain itself)
+function chipUses(id, target, seen = new Set()) {
+  if (id === target) return true; if (seen.has(id)) return false; seen.add(id);
+  const ch = LOGIC_CHIPS[id]; return !!ch && ch.logic.some(L => L.op === 'CHIP' && chipUses(L.chip, target, seen));
+}
+// how many simple gates a chip holds, all the way down
+function chipGates(id, depth = 0) {
+  const ch = LOGIC_CHIPS[id]; if (!ch || depth > 12) return 0;
+  return ch.logic.reduce((n, L) => n + (L.op === 'CHIP' ? chipGates(L.chip, depth + 1) : L.op === 'OR' && L.args[1] === '0' ? 0 : 1), 0);
+}
+function parseChip(text) {
+  const lines = String(text || '').split('\n').map(l => l.replace(/^[\s*\-•]+/, '').replace(/\s*(#|\/\/).*$/, '').trim()).filter(Boolean);
+  const ch = { name: '', title: '', ins: [], outs: [], logic: [], errors: [] };
+  const names = s => s.split(/[\s,]+/).map(x => x.toLowerCase().replace(/[^a-z0-9_]/g, '')).filter(Boolean);
+  const known = new Set(['0', '1']);
+  for (const l of lines) {
+    let m;
+    if ((m = l.match(/^(?:chip|name)\s*[:\-]\s*(.{1,40})$/i))) { ch.title = m[1].replace(/["“”]/g, '').trim(); continue; }
+    if ((m = l.match(/^(?:in|inputs?)\s*[:\-]\s*(.+)$/i))) { ch.ins = names(m[1]).slice(0, 8); ch.ins.forEach(x => known.add(x)); continue; }
+    if ((m = l.match(/^(?:out|outputs?)\s*[:\-]\s*(.+)$/i))) { ch.outs = names(m[1]).slice(0, 8); continue; }
+    const body = l.replace(/^logic\s+/i, '');
+    const call = parseCall(body);
+    if (call) {
+      const sub = LOGIC_CHIPS[call.chip];
+      if (!sub) { ch.errors.push(`there is no chip called "${call.chip}" yet`); continue; }
+      if (chipId(ch.title) && chipUses(call.chip, chipId(ch.title))) { ch.errors.push(`a chip can't contain itself (${call.chip})`); continue; }
+      const bad = call.args.filter(a => !known.has(a)); if (bad.length) { ch.errors.push(`${bad.join(', ')} used before it is defined`); continue; }
+      call.args = sub.ins.map((_, i) => call.args[i] || '0'); call.outs = call.outs.slice(0, sub.outs.length); call.name = call.outs[0];
+      call.outs.forEach(x => known.add(x)); delete call.part; ch.logic.push(call); continue;
+    }
+    if ((m = body.match(/^([a-z][a-z0-9_]{0,15})\s*=\s*(.+)$/i))) {
+      const L = parseLogicExpr(m[1].toLowerCase(), m[2]);
+      if (!L) { ch.errors.push(`couldn't read "${trimStr(l, 40)}"`); continue; }
+      const bad = L.flatMap(x => x.op === 'CLOCK' ? [] : x.args).filter(a => !known.has(a) && !L.some(y => y.name === a));
+      if (bad.length) { ch.errors.push(`${[...new Set(bad)].join(', ')} used before it is defined`); continue; }
+      ch.logic.push(...L); L.forEach(x => known.add(x.name)); continue;
+    }
+    if (!/^(chip|name|in|out)/i.test(l)) ch.errors.push(`couldn't read "${trimStr(l, 40)}"`);
+  }
+  ch.name = chipId(ch.title) || 'chip';
+  if (!ch.title) ch.title = ch.name;
+  for (const o of ch.outs) if (!known.has(o)) ch.errors.push(`output ${o} is never given a value`);
+  if (!ch.ins.length && !ch.logic.some(L => L.op === 'CLOCK')) ch.errors.push('it needs at least one input (IN: a, b)');
+  if (!ch.outs.length) ch.errors.push('it needs at least one output (OUT: y)');
+  if (ch.logic.length > 64) { ch.logic = ch.logic.slice(0, 64); ch.errors.push('only 64 lines fit on one chip; use smaller chips inside it'); }
+  return ch;
+}
+const trimStr = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+function chipText(ch) {
+  return [`CHIP: ${ch.title || ch.name}`, `IN: ${ch.ins.join(', ')}`, `OUT: ${ch.outs.join(', ')}`, ...ch.logic.map(L => L.op === 'CHIP' ? `${L.outs.join(', ')} = ${L.chip}(${L.args.join(', ')})` : `${L.name} = ${logicExprText(L)}`)].join('\n');
+}
+const logicExprText = L => L.op === 'NOT' || L.op === 'CLOCK' || L.op === 'TOGGLE' ? `${L.op} ${L.args[0]}` : L.op === 'LATCH' || L.op === 'DFF' ? `${L.op} ${L.args[0]} ${L.args[1]}` : L.op === 'OR' && L.args[1] === '0' ? L.args[0] : `${L.args[0]} ${L.op} ${L.args[1]}`;
+// run a chip once: inputs by pin name → outputs by pin name (memory inside st)
+function evalChip(id, inputs, st, t, depth = 0) {
+  const ch = LOGIC_CHIPS[id]; if (!ch || depth > 12) return {};
+  let v = {};
+  for (let pass = 0; pass < 3; pass++) { const nv = evalLogic({ logic: ch.logic }, inputs, st, t, depth + 1); const same = pass && ch.outs.every(o => !!nv[o] === !!v[o]); v = nv; if (same) break; }
+  return Object.fromEntries(ch.outs.map(o => [o, !!v[o]]));
+}
+// every row of a chip's truth table (up to 6 inputs = 64 rows), memory starting cleared
+function chipTable(id) {
+  const ch = LOGIC_CHIPS[id]; if (!ch) return null;
+  const ins = ch.ins.slice(0, 6), rows = [];
+  for (let m = 0; m < 1 << ins.length; m++) { const iv = Object.fromEntries(ins.map((x, i) => [x, !!(m & (1 << (ins.length - 1 - i)))])); rows.push({ inp: iv, out: evalChip(id, iv, {}, .1) }); }
+  return { ins, outs: ch.outs, rows, more: ch.ins.length > 6 };
+}
+// a timing chart: the inputs follow a pattern step by step (the first input ticks like a clock), memory carries over
+function chipTiming(id, steps = 16) {
+  const ch = LOGIC_CHIPS[id]; if (!ch) return null;
+  const st = {}, rows = [];
+  for (let k = 0; k < steps; k++) { const iv = Object.fromEntries(ch.ins.map((x, i) => [x, i === 0 ? k % 2 === 1 : !!((k >> (i + 1)) & 1)])); rows.push({ inp: iv, out: evalChip(id, iv, st, k * .25) }); }
+  return { ins: ch.ins, outs: ch.outs, rows };
+}
+const chipSequential = (id, depth = 0) => { const ch = LOGIC_CHIPS[id]; return !!ch && depth < 12 && ch.logic.some(L => ['TOGGLE', 'LATCH', 'DFF', 'CLOCK'].includes(L.op) || (L.op === 'CHIP' && chipSequential(L.chip, depth + 1))); };
+// ready-made chips to learn from: the stock chips of a little electronics lab
+const STOCK_CHIPS = [
+  'CHIP: Half Adder\nIN: a, b\nOUT: s, c\ns = a XOR b\nc = a AND b',
+  'CHIP: Full Adder\nIN: a, b, cin\nOUT: s, cout\ns1, c1 = halfadder(a, b)\ns, c2 = halfadder(s1, cin)\ncout = c1 OR c2',
+  'CHIP: Two Bit Adder\nIN: a0, a1, b0, b1\nOUT: s0, s1, carry\ns0, c0 = halfadder(a0, b0)\ns1, carry = fulladder(a1, b1, c0)',
+  'CHIP: Selector\nIN: a, b, sel\nOUT: y\nna = NOT sel\nx = a AND na\nz = b AND sel\ny = x OR z',
+  'CHIP: Decoder\nIN: a, b\nOUT: y0, y1, y2, y3\nna = NOT a\nnb = NOT b\ny0 = na AND nb\ny1 = a AND nb\ny2 = na AND b\ny3 = a AND b',
+  'CHIP: Memory Bit\nIN: data, store\nOUT: q\nq = DFF data store',
+  'CHIP: Two Bit Counter\nIN: tick\nOUT: q0, q1\nq0 = TOGGLE tick\nn0 = NOT q0\nq1 = TOGGLE n0',
+  'CHIP: Wall Hugger\nIN: bumpleft, bumpright\nOUT: leftmotor, rightmotor\nleftmotor = NOT bumpright\nrightmotor = NOT bumpleft',
+  'CHIP: Majority Vote\nIN: a, b, c\nOUT: y\nab = a AND b\nbc = b AND c\nac = a AND c\nx = ab OR bc\ny = x OR ac'
+];
+function stockChips() { const out = []; for (const t of STOCK_CHIPS) { const ch = parseChip(t); if (!ch.errors.length) { LOGIC_CHIPS[ch.name] = LOGIC_CHIPS[ch.name] || { ...ch, by: 'the lab', stock: true }; out.push(ch.name); } } return out; }
+function evalLogic(d, inputs, st, t, depth = 0) {
   const v = Object.assign({}, inputs), val = n => n === '1' ? true : n === '0' ? false : !!v[n];
-  st.prev = st.prev || {}; st.mem = st.mem || {};
+  st.prev = st.prev || {}; st.mem = st.mem || {}; st.sub = st.sub || {};
   for (const L of d.logic || []) {
     const [a, b] = L.args; let r = false;
+    if (L.op === 'CHIP') {   // a chip inside: its inputs from the args, its outputs named in order
+      const ch = LOGIC_CHIPS[L.chip]; if (!ch) { for (const o of L.outs || []) v[o] = false; continue; }
+      const iv = Object.fromEntries(ch.ins.map((x, i) => [x, val(L.args[i] || '0')]));
+      const out = evalChip(L.chip, iv, st.sub[L.name] = st.sub[L.name] || {}, t, depth);
+      (L.outs || []).forEach((o, i) => { v[o] = !!out[ch.outs[i]]; });
+      continue;
+    }
     switch (L.op) {
       case 'AND': r = val(a) && val(b); break; case 'OR': r = val(a) || val(b); break; case 'XOR': r = val(a) !== val(b); break;
       case 'NAND': r = !(val(a) && val(b)); break; case 'NOR': r = !(val(a) || val(b)); break; case 'NOT': r = !val(a); break;
       case 'CLOCK': { const hz = Math.max(.2, Math.min(9, parseFloat(a) || 1)); r = ((t * hz) % 1) < .5; break; }
-      case 'TOGGLE': { const now = val(a); if (now && !st.prev[L.name]) st.mem[L.name] = !st.mem[L.name]; st.prev[L.name] = now; r = !!st.mem[L.name]; break; }
+      case 'TOGGLE': { const now = val(a); if (now && st.prev[L.name] === false) st.mem[L.name] = !st.mem[L.name]; st.prev[L.name] = now; r = !!st.mem[L.name]; break; }
       case 'LATCH': { if (val(a)) st.mem[L.name] = true; if (val(b)) st.mem[L.name] = false; r = !!st.mem[L.name]; break; }
-      case 'DFF': { const ck = val(b); if (ck && !st.prev[L.name]) st.mem[L.name] = val(a); st.prev[L.name] = ck; r = !!st.mem[L.name]; break; }
+      case 'DFF': { const ck = val(b); if (ck && st.prev[L.name] === false) st.mem[L.name] = val(a); st.prev[L.name] = ck; r = !!st.mem[L.name]; break; }
     }
     v[L.name] = r;
   }
@@ -1332,7 +1447,7 @@ const COMP_LIB = {
   sound: { pins: ['vcc', 'gnd', 'out'], chip: 1, sensor: 1, name: 'sound sensor' },
   light: { pins: ['vcc', 'gnd', 'out'], chip: 1, sensor: 1, name: 'light sensor' },
   touch: { pins: ['vcc', 'gnd', 'out'], chip: 1, sensor: 1, name: 'touch sensor (bumper)' },
-  custom: { pins: ['vcc', 'gnd', 'i1', 'i2', 'i3', 'i4', 'o1', 'o2', 'o3', 'o4'], chip: 1, name: 'burned chip' }
+  custom: { pins: ['vcc', 'gnd', 'i1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7', 'i8', 'o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7', 'o8'], chip: 1, name: 'custom chip' }
 };
 const COMP_ALIASES = { cell: 'battery', bat: 'battery', res: 'resistor', r: 'resistor', cap: 'capacitor', npn: 'transistor', transistor: 'transistor', pushbutton: 'button', key: 'button', bulb: 'lamp', light: 'light', ldr: 'light', photocell: 'light', pir: 'motion', mic: 'sound', microphone: 'sound', bumper: 'touch', inverter: 'not', ff: 'toggle', tff: 'toggle', 't-flip-flop': 'toggle', 'd-flip-flop': 'dff', srlatch: 'latch', '555': 'clock', timer: 'clock', oscillator: 'clock', beeper: 'buzzer', piezo: 'buzzer', chip: 'custom' };
 const PIN_ALIASES = { '+': '+', pos: '+', plus: '+', vcc: 'vcc', '-': '-', neg: '-', minus: '-', gnd: 'gnd', ground: 'gnd', anode: 'a', cathode: 'k', base: 'b', collector: 'c', emitter: 'e', in: 'in', out: 'out', input: 'a', output: 'y', signal: 'sig', s: 's', r: 'r', q: 'q', nq: 'nq', qbar: 'nq', clk: 'clk', clock: 'clk', d: 'd', t: 't', reset: 'rst', rst: 'rst', trig: 'trig', trigger: 'trig', en: 'en', enable: 'en' };
@@ -1346,7 +1461,8 @@ function normPin(ref, comps) {
   if (!m) return null;
   const id = m[1], c = comps[id]; if (!c) return null;
   let pin = PIN_ALIASES[m[2]] || m[2];
-  const pins = compLib(c).pins;
+  if (c.type === 'custom' && LOGIC_CHIPS[c.chip]) { const ch = LOGIC_CHIPS[c.chip], i = ch.ins.indexOf(m[2]), o = ch.outs.indexOf(m[2]); if (i >= 0) pin = 'i' + (i + 1); else if (o >= 0) pin = 'o' + (o + 1); }
+  const pins = c.type === 'custom' ? compPins(c, LOGIC_CHIPS) : compLib(c).pins;
   if (!pins.includes(pin)) { // friendly guesses: + on a chip means vcc, - means gnd; "a"/"b" on a two-pin part
     if ((pin === '+' || pin === 'vcc') && pins.includes('vcc')) pin = 'vcc'; else if ((pin === '-' || pin === 'gnd') && pins.includes('gnd')) pin = 'gnd';
     else if ((pin === '+' || pin === 'vcc' || pin === 'a') && pins[0] === '+') pin = '+'; else if ((pin === '-' || pin === 'gnd' || pin === 'k' || pin === 'b') && pins[1] === '-') pin = '-';
@@ -1458,7 +1574,7 @@ function simCircuit(cir, env, st, chips) {
         const ch = (chips || {})[c.chip];
         if (!ch) { warns.add(`${id} is a burned chip that isn't in the chip library`); continue; }
         const iv = {}; ch.ins.forEach((nm, i) => { iv[nm] = inp(id, 'i' + (i + 1)); });
-        const out = evalLogic({ logic: ch.logic }, iv, st.mem[id] = st.mem[id] || {}, t);
+        const out = LOGIC_CHIPS[c.chip] === ch ? evalChip(c.chip, iv, st.mem[id] = st.mem[id] || {}, t) : evalLogic({ logic: ch.logic }, iv, st.mem[id] = st.mem[id] || {}, t);
         ch.outs.forEach((nm, i) => put(id, 'o' + (i + 1), out[nm] ? 1 : 0));
       }
     }
@@ -1550,7 +1666,18 @@ function compileCircuit(d, chips) {
     else if (['motion', 'sound', 'photo', 'touch'].includes(p.type)) { powerChip(p.id); addNet('n_' + p.id, p.id + '.out'); }
   }
   // logic: one gate, clock or flip-flop per LOGIC line, mounted on the circuit board and powered from it
+  const boundChip = new Set();
   for (const L of d.logic || []) {
+    if (L.op === 'CHIP') {   // a designed chip: a real IC with its own pins, either a printed chip part in the machine or one mounted on the board
+      const ch = (chips || LOGIC_CHIPS)[L.chip]; if (!ch) { warn.push(`there is no chip called ${L.chip}`); continue; }
+      let id = L.part && comps[L.part] && comps[L.part].type === 'custom' ? L.part : (parts.find(p => p.type === 'chip' && p.kind === 'burned' && p.chip === L.chip && !boundChip.has(p.id)) || {}).id;
+      if (!id) { id = 'u_' + L.name; comps[id] = { type: 'custom', chip: L.chip, on: board && board.id }; }
+      boundChip.add(id); powerChip(id);
+      const src = a => a === '1' ? V : a === '0' ? 'GND' : 'n_' + a;
+      ch.ins.forEach((_, i) => addNet(src(L.args[i] || '0'), `${id}.i${i + 1}`));
+      (L.outs || []).forEach((o, i) => addNet('n_' + o, `${id}.o${i + 1}`));
+      continue;
+    }
     const T = LOGIC_COMP[L.op]; if (!T) continue;
     const id = 'u_' + L.name; comps[id] = { type: T, val: L.op === 'CLOCK' ? +L.args[0] || 1 : undefined, on: board && board.id }; powerChip(id);
     const src = a => a === '1' ? V : a === '0' ? 'GND' : 'n_' + a;
@@ -1559,6 +1686,8 @@ function compileCircuit(d, chips) {
     if (L.op === 'COUNT') addNet('GND', id + '.rst');
     addNet('n_' + L.name, id + '.' + (['TOGGLE', 'LATCH', 'DFF'].includes(L.op) ? 'q' : L.op === 'CLOCK' ? 'out' : L.op === 'COUNT' ? 'q0' : 'y'));
   }
+  // printed chips with nothing wired to them yet: powered, inputs held low (never left floating)
+  for (const p of parts) if (p.type === 'chip' && p.kind === 'burned' && !boundChip.has(p.id) && comps[p.id] && (chips || LOGIC_CHIPS)[p.chip]) { powerChip(p.id); (chips || LOGIC_CHIPS)[p.chip].ins.forEach((_, i) => addNet('GND', `${p.id}.i${i + 1}`)); }
   // outputs: driven from their signal the way real circuits do it
   const drive = (o, sig) => {
     const p = parts.find(x => x.id === o); if (!p) return;
@@ -1615,10 +1744,10 @@ function verifyCircuit(d, chips) {
 }
 // "burn" a working circuit's logic into a reusable chip, as in Robot Odyssey: its inputs and outputs become pins
 function burnChip(d, name) {
-  const ins = (d.parts || []).filter(p => INPUT_PARTS.includes(p.type)).map(p => p.id).slice(0, 4);
-  const outs = Object.values(d.outs || {}).filter((v, i, a) => a.indexOf(v) === i).slice(0, 4);
+  const ins = (d.parts || []).filter(p => INPUT_PARTS.includes(p.type)).map(p => p.id).slice(0, 8);
+  const outs = Object.values(d.outs || {}).filter((v, i, a) => a.indexOf(v) === i).slice(0, 8);
   if (!ins.length || !outs.length || !(d.logic || []).length) return null;
-  return { name: String(name || d.name || 'chip').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 14) || 'chip', title: d.name, ins, outs, logic: JSON.parse(JSON.stringify(d.logic)) };
+  return { name: chipId(name || d.name) || 'chip', title: d.name, ins, outs, logic: JSON.parse(JSON.stringify(d.logic)) };
 }
 // a parts list (bill of materials) with real IC numbers, for plans and printouts
 function billOfMaterials(cir) {
@@ -1658,6 +1787,7 @@ function parseMake(s) {
   if (/^(assemble|attach|mount|fit|bolt|clip)\b/i.test(t)) { const a = parseAssemble(t); return a ? { assemble: a } : null; }
   { const pm = t.match(/^(?:build|follow|make|carry out|do)\s+(?:the\s+)?(?:plan|blueprint)\s*#?\s*(\d{1,4})/i); if (pm) return { plan: +pm[1] }; }
   { const bm = t.match(/^burn\s+(?:a\s+)?chip\s+(?:from|of)\s+(?:the\s+)?(.{2,40})$/i); if (bm) return { burn: bm[1].trim() }; }
+  { const cm2 = t.match(/^print\s+(?:a\s+|the\s+|my\s+|our\s+)?(?:chip\s+(.{2,30})|(.{2,30}?)\s+chip)$/i); if (cm2) return { chipPrint: (cm2[1] || cm2[2]).replace(/[.!]+$/, '').trim() }; }
   { const pm = t.match(/^print\s+(?:the\s+|my\s+|our\s+)?(?:design\s+(?:for\s+|of\s+|called\s+)?(.{2,40})|(.{2,40}?)\s+design)$/i); if (pm) return { cad: (pm[1] || pm[2]).replace(/[.!]+$/, '').trim() }; }
   { const cm = t.match(/^(?:design|draw up|draw|model)\s+(?:a|an|the|some)?\s*(.{2,70}?)\s+(?:in|on|with)\s+(?:robo)?cad$/i) || t.match(/^(?:robo)?cad\s+(?:a|an|the|some)?\s*(.{2,70})$/i); if (cm) return { idea: cm[1].replace(/[.!]+$/, '').trim(), cadOnly: true }; }
   const m = t.match(/^(?:design|make|build|print|create|invent)\s+(?:a|an|the|some)?\s*(.{2,80})$/i);
@@ -1695,10 +1825,10 @@ function glueDesigns(a, b, place, name, rot, flip) {
   const taken = new Set([...A.parts.map(p => p.id), ...A.logic.map(L => L.name)]), ren = {};
   const fresh = id => { let n = id.slice(0, 13) + 'b', k = 2; while (taken.has(n)) n = id.slice(0, 12) + 'b' + k++; taken.add(n); return n; };
   for (const p of B.parts) ren[p.id] = taken.has(p.id) ? fresh(p.id) : (taken.add(p.id), p.id);
-  for (const L of B.logic) ren[L.name] = taken.has(L.name) ? fresh(L.name) : (taken.add(L.name), L.name);
+  for (const L of B.logic) for (const nm of L.outs || [L.name]) ren[nm] = taken.has(nm) ? fresh(nm) : (taken.add(nm), nm);
   const R = x => ren[x] || x;
   B.parts.forEach(p => { p.id = R(p.id); if (p.ref) p.ref = R(p.ref); });
-  B.wires = B.wires.map(w => w.map(R)); B.logic.forEach(L => { L.name = R(L.name); L.args = L.args.map(R); });
+  B.wires = B.wires.map(w => w.map(R)); B.logic.forEach(L => { L.name = R(L.name); L.args = L.args.map(R); if (L.outs) L.outs = L.outs.map(R); if (L.part) L.part = R(L.part); });
   B.outs = Object.fromEntries(Object.entries(B.outs).map(([o, n]) => [R(o), R(n)])); B.glue = B.glue.map(g => g.map(R));
   // where on a: on top → the top of its stack of "on" parts; anywhere else → beside its base
   let target = A.parts[0];
@@ -1714,6 +1844,8 @@ function makeIntent(text) {
   if (/^(assemble|mount|fit|bolt|clip)\b/i.test(t) || (/^attach\b/i.test(t) && /\b(wire|turned|flipped|rotate)/i.test(t))) { const a = parseAssemble(t); if (a) return { assemble: a }; }
   { const pm = t.match(/^(?:build|follow|make|carry out)\s+(?:the\s+)?(?:plan|blueprint)\s*#?\s*(\d{1,4})/i); if (pm) return { plan: +pm[1] }; }
   { const bm = t.match(/^burn\s+(?:a\s+)?chip\s+(?:from|of|out of)\s+(?:the\s+)?(.{2,40}?)[.!?]*$/i); if (bm) return { burn: bm[1].trim() }; }
+  { const cd = t.match(/^(?:design|make|build|invent|create)\s+(?:a|an|the|some)?\s*(?:new\s+)?(?:logic\s+)?chip\s+(?:that|which|to|for|called)\s+(.{3,80}?)[.!?]*$/i) || t.match(/^(?:design|make|build|invent|create)\s+(?:a|an)\s+(.{3,50}?)\s+chip(?:\s+in the chip lab)?[.!?]*$/i); if (cd) return { chipDesign: cd[1].trim() }; }
+  if (/^print\s+(a\s+|the\s+|my\s+|our\s+)?(chip\b|.{2,30}\s+chip[.!?]*$)/i.test(t)) { const k = parseMake(t.replace(/[.!?]+$/, '')); if (k && k.chipPrint) return k; }
   if (/^print\s+(the\s+|my\s+|our\s+)?(design\b|.{2,40}\s+design[.!?]*$)/i.test(t) || /\b(in|on|with)\s+(robo)?cad[.!?]*$/i.test(t)) { const k = parseMake(t.replace(/[.!?]+$/, '')); if (k && (k.cad || k.cadOnly)) return k; }
   if (!m) return null;
   if (/^(poem|story|song|letter|essay|play|novel|chapter|list|notes|drawing|picture|sketch)\b/i.test(m[1])) return null;
@@ -1736,6 +1868,7 @@ function parseDesign(txt) {
     }
     if ((m = l.match(/^net\s+([a-z0-9_+\-]{1,16})\s*[:=\-]\s*(.+)$/i))) { const pins = m[2].split(/[\s,]+/).filter(x => /[.:+\-]/.test(x)).slice(0, 16); if (pins.length >= 2 && d.nets.length < 40) d.nets.push({ name: m[1].toUpperCase(), pins }); continue; }
     if ((m = l.match(/^wire\s*[:\-]?\s*([a-z][a-z0-9_]{0,15}[.:][a-z0-9+\-]+|[a-z][a-z0-9_]{0,15}[+\-])\s*(?:to|-|,|\s)\s*([a-z][a-z0-9_]{0,15}[.:][a-z0-9+\-]+|[a-z][a-z0-9_]{0,15}[+\-])/i))) { if (d.nets.length < 60) d.nets.push({ name: '', pins: [m[1], m[2]] }); continue; }
+    if ((m = l.match(/^logic\s+(.+)$/i)) && CALL_RE.test(m[1])) { const C = parseCall(m[1]); if (C && LOGIC_CHIPS[C.chip] && d.logic.length < 32) { const ch = LOGIC_CHIPS[C.chip]; C.args = ch.ins.map((_, i) => C.args[i] || '0'); C.outs = C.outs.slice(0, ch.outs.length); C.name = C.outs[0]; d.logic.push(C); C.outs.forEach(x => logicNames.add(x)); } continue; }
     if ((m = l.match(/^logic\s+([a-z][a-z0-9_]{0,15})\s*=\s*(.+)$/i))) { const L = parseLogicExpr(m[1].toLowerCase(), m[2]); if (L && d.logic.length < 32) { d.logic.push(...L); logicNames.add(m[1].toLowerCase()); } continue; }
     if ((m = l.match(/^glue\s+([a-z][a-z0-9_]{0,15})\s+([a-z][a-z0-9_]{0,15})\s*$/i))) { d.glue.push([m[1].toLowerCase(), m[2].toLowerCase()]); continue; }
     if ((m = l.match(/^out\s+([a-z][a-z0-9_]{0,15})\s*=\s*(.+)$/i))) { rawOuts.push([m[1].toLowerCase(), m[2]]); continue; }
@@ -1775,7 +1908,7 @@ function parseDesign(txt) {
   d.comps = d.comps.filter(c => !ids.has(c.id));
   // logic may only use inputs, other logic lines (defined earlier) or 0/1; outputs must be output parts
   const known = new Set(['0', '1', ...d.parts.filter(p => INPUT_PARTS.includes(p.type)).map(p => p.id)]);
-  d.logic = d.logic.filter(L => { const ok = L.op === 'CLOCK' || L.args.every(a => known.has(a)); if (ok) known.add(L.name); return ok; });
+  d.logic = d.logic.filter(L => { const ok = L.op === 'CLOCK' || L.args.every(a => known.has(a)); if (ok) { known.add(L.name); (L.outs || []).forEach(x => known.add(x)); if (L.part && !d.parts.some(p => p.id === L.part && p.type === 'chip')) delete L.part; } return ok; });
   for (const [o, ex] of rawOuts) {
     const part = d.parts.find(p => p.id === o); if (!part || !OUTPUT_PARTS.includes(part.type) || (part.type === 'chip' && part.kind === 'logic')) continue;
     const name = ex.trim().toLowerCase();
@@ -1809,7 +1942,7 @@ function parseLogicExpr(name, ex) {
   return null;
 }
 function designText(d) {
-  const logicLines = (d.logic || []).filter(L => !L.name.startsWith('o_') || !Object.values(d.outs || {}).includes(L.name) || true).map(L => `LOGIC ${L.name} = ${L.op === 'NOT' || L.op === 'CLOCK' || L.op === 'TOGGLE' ? L.op + ' ' + L.args[0] : L.op === 'LATCH' || L.op === 'DFF' ? L.op + ' ' + L.args.join(' ') : L.args[0] + ' ' + L.op + ' ' + L.args[1]}`);
+  const logicLines = (d.logic || []).map(L => L.op === 'CHIP' ? `LOGIC ${L.outs.join(', ')} = ${L.chip}(${L.args.join(', ')})${L.part ? ' in ' + L.part : ''}` : `LOGIC ${L.name} = ${L.op === 'NOT' || L.op === 'CLOCK' || L.op === 'TOGGLE' ? L.op + ' ' + L.args[0] : L.op === 'LATCH' || L.op === 'DFF' ? L.op + ' ' + L.args.join(' ') : L.args[0] + ' ' + L.op + ' ' + L.args[1]}`);
   return [`NAME: ${d.name}`, ...d.parts.map(p => `PART ${p.id}: ${p.type}${p.type === 'chip' ? ' ' + p.kind + (p.kind === 'burned' && p.chip ? ' ' + p.chip : '') : p.dims.length ? ' ' + p.dims.join('x') : ''}${p.color ? ' ' + p.color : ''}${p.mat && p.mat !== 'plastic' && !(p.type === 'wheel' && p.mat === 'rubber') ? ' ' + p.mat : ''}${p.rot && p.rot[1] ? ' turned ' + p.rot[1] : ''}${p.rot && p.rot[0] ? ' flipped' : ''}${p.ref ? ` ${p.place} ${p.ref}` : ''}`), ...logicLines, ...Object.entries(d.outs || {}).map(([o, n]) => `OUT ${o} = ${n}`), ...d.wires.map(([a, b]) => `WIRE ${a} ${b}`), ...(d.comps || []).map(c => `COMP ${c.id}: ${c.type === 'custom' ? 'chip ' + (c.chip || '') : c.type}${c.val != null ? ' ' + c.val : ''}${c.color ? ' ' + c.color : ''}${c.on ? ' on ' + c.on : ''}`), ...(d.nets || []).map((n, i) => n.name ? `NET ${n.name}: ${n.pins.join(' ')}` : `WIRE ${n.pins.join(' ')}`), ...(d.glue || []).map(([a, b]) => `GLUE ${a} ${b}`)].join('\n');
 }
 // which electronics have power: current flows from a battery along wires, through switches that are on
@@ -1843,7 +1976,8 @@ function checkDesign(d0) {
   d.logic = d.logic || []; d.outs = d.outs || {};
   const ofType = t => d.parts.filter(p => p.type === t);
   // logic needs a chip to run on
-  if ((d.logic.length || Object.keys(d.outs).length) && !d.parts.some(p => p.type === 'chip' && p.kind === 'logic')) {
+  // logic needs a chip to run on: the circuit board, unless every line already runs inside a printed chip
+  if ((d.logic.length || Object.keys(d.outs).length) && !d.parts.some(p => p.type === 'chip' && p.kind === 'logic') && !(d.logic.length && d.logic.every(L => L.op === 'CHIP' && L.part) && Object.values(d.outs).every(n => d.logic.some(L => (L.outs || []).includes(n))))) {
     const id = d.parts.some(p => p.id === 'brain') ? 'brain2' : 'brain';
     d.parts.push({ id, type: 'chip', dims: [], color: null, kind: 'logic', place: 'on', ref: d.parts[0].id, mat: 'plastic' });
     notes.push('the logic had no chip to run on'); fixes.push(`printed a logic chip (${id})`);
@@ -1853,7 +1987,8 @@ function checkDesign(d0) {
   if (outsFree.length) notes.push(`${outsFree.map(p => p.id).join(', ')} ${outsFree.length > 1 ? 'are' : 'is'} not driven by the logic chip, so ${outsFree.length > 1 ? 'they run' : 'it runs'} whenever power is on`);
   const elec = d.parts.filter(p => ['led', 'motor', 'servo', 'chip', 'buzzer'].includes(p.type));
   let bat = ofType('battery')[0];
-  if (elec.length && !bat) {
+  // a printed chip on its own is just a part: it gets its power from the machine it is assembled onto
+  if (elec.length && !bat && !elec.every(p => p.type === 'chip' && p.kind === 'burned')) {
     bat = { id: 'cell', type: 'battery', dims: [], color: null, kind: null, place: 'behind', ref: d.parts[0].id, mat: 'plastic' };
     if (d.parts.some(p => p.id === 'cell')) bat.id = 'cell2';
     d.parts.push(bat); notes.push(`the ${elec[0].type} needs power`); fixes.push('added a battery');
@@ -2015,7 +2150,7 @@ const ROOM_THINGS = [
   { id: 'shelf', name: 'the study shelf', how: 'STUDY: book NUMBER reads its next chapter', guide: 'The study shelf holds research books. Each time I study I read a chapter, and what I read goes into my knowledge library so I can use it later.' },
   { id: 'typewriter', name: 'the typewriter', how: 'PROJECT: start a KIND about TOPIC, or write NUMBER', guide: 'At the typewriter I write up plans: circuit plans and machine plans, with the parts to print, the wiring and how the modules fit together. I can type the next page of any project on the board. The project board shows everything we are making.' },
   { id: 'whiteboard', name: 'the whiteboard', how: 'BOARD: draw, sketch or write "TEXT"', guide: 'The whiteboard is step one of designing: rough sketches and first plans. I can doodle, sketch freehand, write words and plans, and erase. The markers are in the tray.' },
-  { id: 'computer', name: 'the computer', how: 'COMPUTER: search TOPIC, cad THING to design a part in RoboCAD (saved, printable later), or schematic THING to draw it up and print it', guide: 'The computer has real internet and design software: I can search Wikipedia, find books, draw schematics, part drawings and assembly diagrams, and print them on the paper printer beside it.' },
+  { id: 'computer', name: 'the computer', how: 'COMPUTER: search TOPIC, cad THING to design a part in RoboCAD (saved, printable later), chip IDEA to design and test a logic chip in the Chip Lab, or schematic THING to draw it up and print it', guide: 'The computer has real internet and design software: I can search Wikipedia, find books, draw schematics, part drawings and assembly diagrams, and print them on the paper printer beside it.' },
   { id: 'glue', name: 'the super glue', how: 'MAKE: glue THING onto OTHER THING', guide: 'The super glue on the workbench joins two printed things into one, and they keep their wiring and circuits.' },
   { id: 'things', name: 'the things you can pick up', how: 'HANDS: grab, give, toss or put the mug, ball, blue book, box, or anything you printed (by its name)', guide: 'I can pick up the mug, the ball, the blue book, the box, the markers and the things we printed, hand them over, toss them or put them down somewhere new.' }
 ];
@@ -3523,7 +3658,7 @@ BOARD: <draw IDEAS | sketch TITLE: freehand points | write "TEXT" | erase mine o
 COMPUTER: <computer command, or none>
 PROJECT: <write NUMBER | review NUMBER | start a KIND about TOPIC | read the board | none>
 STUDY: <book NUMBER | none>
-MAKE: <design a THING | print design NAME (from the CAD library) | assemble THING onto THING (turned 90, flipped) and wire THING.PART to THING.PART | build plan NUMBER | burn a chip from THING | glue THING onto THING | none>${opt.plan ? '' : '\nSAY: <sentence>'}
+MAKE: <design a THING | print design NAME (from the CAD library) | print chip NAME (from the chip library) | assemble THING onto THING (turned 90, flipped) and wire THING.PART to THING.PART | build plan NUMBER | burn a chip from THING | glue THING onto THING | none>${opt.plan ? '' : '\nSAY: <sentence>'}
 Places: ${PLACES.map(p => p.key).join(', ')}, stay.
 Poses: ${POSE_NAMES.join(', ')}${skillList(c)}, none.
 Things you can pick up: mug, ball, blue book, box (needs both hands), eraser, and dry-erase markers: black, red, blue, green, purple, orange${EXTRA_THINGS.length ? `, and things you printed: ${EXTRA_THINGS.slice(-8).join(', ')}` : ''}. Surfaces: table, floor, shelf, desk, tray (the whiteboard's marker tray), bench (the workbench), worktable (the workshop table).
@@ -3531,7 +3666,7 @@ There is a whiteboard on the wall. Use it to show ${o.name} or the visitor somet
 There is a computer in the room with real internet and design software, with a paper printer beside it. Computer commands: search <topic> (Wikipedia), books <topic>, archive <topic>, schematic <thing or plan number> (draws its schematic and part drawing and prints them). Use it when you are curious about something real; you will walk over and use it. Otherwise write none.
 There is a typewriter on a little writing desk, for writing plans, and a project board on the wall listing the plans you, ${o.name} and the visitor are working on. PROJECT: write N means walk to the typewriter and type the next page of project N; review N means read its latest page and pin up a helpful note; start a KIND about TOPIC begins something new of your own (KIND is ${KIND_LIST.join(', ')}). Otherwise write none.
 How you design and build, as good-natured inventors: 1) the whiteboard for rough sketches and first ideas, 2) the typewriter to write the plan (a circuit plan or a machine plan), 3) the computer to draw schematics and part drawings and print them on the paper printer, 4) the 3D printer to print each module, 5) the workshop table to assemble the modules into a working machine and test it. You follow your plans step by step, and you can follow each other's.
-On the workbench there is a 3D printer that prints in plastic, wood, glass, copper (conducts), steel, anodized aluminium (insulated), rubber, ceramic, carbon fibre, clear resin, silicone and magnetic material: shapes, gears, wheels, motors, servos, sensors, buttons, buzzers, speakers, LEDs and circuit boards. Beside it is a cupboard full of batteries. At the workshop table you assemble printed modules into machines: MAKE: assemble THING onto OTHER THING turned 90 (or flipped) and wire PART to PART. MAKE: design a THING means sketch the idea on the whiteboard, check and refine it on the computer, send it wirelessly to the printer and watch it print. There is super glue on the bench (${glue} drops left): MAKE: glue THING onto|left of|right of|front of|behind|under OTHER THING joins two things you have printed into one${makes.length > 1 ? ` (on the shelf: ${makes.slice(-6).map(m => m.name).join(', ')})` : ''}. ${circuitLine(c)} Otherwise write none.${cadLib.length ? `\nIn the RoboCAD library on the computer: ${cadLib.slice(-8).map(x => x.name).join(', ')}. MAKE: print design NAME prints one; COMPUTER: cad THING draws up a new part without printing it.` : '\nCOMPUTER: cad THING draws up a part in RoboCAD (the design program) and saves it without printing; MAKE: print design NAME prints it later.'}
+On the workbench there is a 3D printer that prints in plastic, wood, glass, copper (conducts), steel, anodized aluminium (insulated), rubber, ceramic, carbon fibre, clear resin, silicone and magnetic material: shapes, gears, wheels, motors, servos, sensors, buttons, buzzers, speakers, LEDs and circuit boards. Beside it is a cupboard full of batteries. At the workshop table you assemble printed modules into machines: MAKE: assemble THING onto OTHER THING turned 90 (or flipped) and wire PART to PART. MAKE: design a THING means sketch the idea on the whiteboard, check and refine it on the computer, send it wirelessly to the printer and watch it print. There is super glue on the bench (${glue} drops left): MAKE: glue THING onto|left of|right of|front of|behind|under OTHER THING joins two things you have printed into one${makes.length > 1 ? ` (on the shelf: ${makes.slice(-6).map(m => m.name).join(', ')})` : ''}. ${circuitLine(c)} Otherwise write none.${cadLib.length ? `\nIn the RoboCAD library on the computer: ${cadLib.slice(-8).map(x => x.name).join(', ')}. MAKE: print design NAME prints one; COMPUTER: cad THING draws up a new part without printing it.` : '\nCOMPUTER: cad THING draws up a part in RoboCAD (the design program) and saves it without printing; MAKE: print design NAME prints it later.'}\nThe Chip Lab on the computer: COMPUTER: chip IDEA designs and tests a logic chip (gates, flip-flops and other chips inside); MAKE: print chip NAME prints it as a part; assemble it onto a machine and wire the machine's sensors and buttons to its inputs and its outputs to motors, lights, speakers and servos. Chips in the library: ${Object.values(chipLib).slice(-8).map(x => `${x.name} (${x.ins.join(',')} → ${x.outs.join(',')})`).join('; ')}.
 On the bookshelf there is a study shelf of research books. STUDY: book N means take book N down and read its next chapter; what you read goes into your knowledge library. Otherwise write none.
 Joint commands are JOINT verb degrees. Put L_ or R_ before arm, leg, hand and finger joints for left or right. ${JOINT_HELP}.
 Example:
@@ -4353,7 +4488,7 @@ async function loop() {
     if (res && res.board) { try { const m = await doBoard(c, o, res.board); report(m); noteResult(c, o, `${res.board.verb}:-`, m); markTried(c, o, 'whiteboard', m); } catch (e) { console.error(e); report(`${c.name} couldn't use the whiteboard (${e.message}).`); } }
     // long work runs as this robot's job: the loop moves on, so both robots can be busy with different things at once
     const work = async () => {
-      if (res && res.computer && running) { if (res.computer.cmd === 'cad') { try { report(await doMake(c, o, { idea: res.computer.arg || res.computer.q || 'a useful part', cadOnly: true })); } catch (e) { console.error(e); } } else if (res.computer.cmd === 'schematic') { try { report(await doCAD(c, o, res.computer)); } catch (e) { console.error(e); } } else await useComputer(c, res.computer); markTried(c, o, 'computer'); await sleep(1500); }
+      if (res && res.computer && running) { if (res.computer.cmd === 'chip') { try { report(await doChipDesign(c, o, res.computer.arg || 'adding two numbers')); } catch (e) { console.error(e); } } else if (res.computer.cmd === 'cad') { try { report(await doMake(c, o, { idea: res.computer.arg || res.computer.q || 'a useful part', cadOnly: true })); } catch (e) { console.error(e); } } else if (res.computer.cmd === 'schematic') { try { report(await doCAD(c, o, res.computer)); } catch (e) { console.error(e); } } else await useComputer(c, res.computer); markTried(c, o, 'computer'); await sleep(1500); }
       if (res && res.make && running) { try { const m = await doMake(c, o, res.make); report(m); markTried(c, o, res.make.glue ? 'glue' : 'printer', m); } catch (e) { console.error(e); report(`${c.name} couldn't use the 3D printer (${e.message}).`); } }
       if (res && res.study && running) { try { const m = await doStudy(c, o, res.study); report(m); markTried(c, o, 'shelf', m); } catch (e) { console.error(e); report(`${c.name} couldn't study (${e.message}).`); } }
       if (res && res.music && running) { try { const m = await doMusic(c, o, res.music); report(m); markTried(c, o, 'things', m); } catch (e) { console.error(e); report(`${c.name} couldn't play the console (${e.message}).`); } }
@@ -4728,9 +4863,10 @@ function buildShelfBooks() {
 /* ---------- Workshop: designing, printing and powering things ---------- */
 let makes = [], makeSaveT = null, cells = 48, printing = null;
 // burned chips (Robot Odyssey style): a working circuit's logic saved as a chip with pins, reusable in new designs
-let chipLib = {};
-DB.get('chips').then(v => { if (v && typeof v === 'object') for (const [k, c] of Object.entries(v)) if (c && Array.isArray(c.ins) && Array.isArray(c.outs) && Array.isArray(c.logic)) chipLib[k] = c; }).catch(() => {});
-const saveChips = () => DB.set('chips', chipLib);
+const chipLib = LOGIC_CHIPS;   // the same library the circuit simulator reads
+stockChips();
+DB.get('chips').then(v => { if (v && typeof v === 'object') for (const [k, c] of Object.entries(v)) if (c && Array.isArray(c.ins) && Array.isArray(c.outs) && Array.isArray(c.logic)) chipLib[k] = c; stockChips(); try { renderWorkshop(); } catch (e) { } }).catch(() => {});
+const saveChips = () => DB.set('chips', Object.fromEntries(Object.entries(chipLib).filter(([, c]) => !c.stock)));
 const CELLS_MAX = 48;
 function drawCells() { const g = cellCv.getContext('2d'); g.fillStyle = '#f2cf3a'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#1d1b18'; g.font = 'bold 26px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(`BATTERIES  ${cells}`, 128, 42); cellTex.needsUpdate = true; cellsMesh.count = cellTops.count = cells; }
 function saveMakes(quiet) { clearTimeout(makeSaveT); if (!quiet) renderWorkshop(); makeSaveT = setTimeout(() => DB.set('makes', makes.map(m => ({ id: m.id, name: m.name, design: m.design, by: m.by, idea: m.idea || '', t: m.t, switches: m.switches || {}, cells: m.cells || 0, ...(m.away ? { away: m.away } : {}), ...(m.sc ? { sc: m.sc } : {}), ...(m.mute ? { mute: true } : {}), ...(m.muteParts && Object.keys(m.muteParts).length ? { muteParts: m.muteParts } : {}), ...(m.modules ? { modules: m.modules, machine: true } : {}) }))), 400); }
@@ -4781,6 +4917,16 @@ function buildMake(d, cir) {
         for (let k = 0; k < qs; k++) { const q = mk(new THREE.CylinderGeometry(cm(.22), cm(.22), cm(.4), 10, 1, false, 0, Math.PI * 1.4), '#111'); q.position.set(cm(x), cm(.3), cm(.7)); gg.add(q); x += .6; }
         const dot = mk(new THREE.CylinderGeometry(cm(.18), cm(.18), cm(.1), 8), '#fff', '#5cff9c'); dot.position.set(-cm(W / 2) + cm(.4), cm(.14), cm(1.15)); gg.add(dot); gg.userData.dot = dot;
         o = gg; size = [W, .6, D]; break;
+      }
+      if (p.kind === 'burned') {   // a designed chip: a black package with a leg for every pin and its name on top
+        const ch = LOGIC_CHIPS[p.chip] || { ins: ['a'], outs: ['y'], title: p.chip || 'chip' }, n = 2 + ch.ins.length + ch.outs.length, side = Math.max(4, Math.ceil(n / 2)), L = side * .5 + .4, gg = new THREE.Group();
+        gg.add(mk(new THREE.BoxGeometry(cm(L), cm(.55), cm(1.7)), '#17171b'));
+        for (let k = 0; k < side; k++) for (const sd of [-1, 1]) { const pin = mk(new THREE.BoxGeometry(cm(.18), cm(.45), cm(.32)), '#cfd3d8'); pin.position.set(cm(-L / 2 + .45 + k * .5), cm(-.15), sd * cm(.98)); gg.add(pin); }
+        const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const g2 = cv.getContext('2d'); g2.fillStyle = '#17171b'; g2.fillRect(0, 0, 256, 96); g2.fillStyle = '#e8e8e8'; g2.font = 'bold 30px ui-monospace, Menlo, monospace'; g2.textAlign = 'center'; g2.fillText(String(ch.title || p.chip).toUpperCase().slice(0, 13), 128, 44); g2.font = '20px ui-monospace, Menlo, monospace'; g2.fillStyle = '#9aa1a8'; g2.fillText(`${ch.ins.length} IN · ${ch.outs.length} OUT`, 128, 78); g2.beginPath(); g2.arc(14, 48, 7, 0, 7); g2.fill();
+        const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const lm = new THREE.MeshBasicMaterial({ map: tex }); mats.push(lm);
+        const lab = new THREE.Mesh(new THREE.PlaneGeometry(cm(L * .92), cm(1.5)), lm); lab.rotation.x = -Math.PI / 2; lab.position.y = cm(.28); gg.add(lab);
+        const dot = mk(new THREE.CylinderGeometry(cm(.12), cm(.12), cm(.06), 8), '#fff', '#7fffb0'); dot.position.set(cm(-L / 2 + .3), cm(.3), cm(.55)); gg.add(dot); gg.userData.dot = dot;
+        o = gg; size = [L, .55, 1.7]; break;
       }
       { const gg = new THREE.Group(); gg.add(mk(new THREE.BoxGeometry(cm(2.4), cm(.5), cm(1.6)), '#1d1d22')); for (let k = 0; k < 4; k++) for (const s of [-1, 1]) { const pin = mk(new THREE.BoxGeometry(cm(.25), cm(.25), cm(.4)), '#d9a93a'); pin.position.set(cm(-0.9 + k * .6), cm(-.1), s * cm(.95)); gg.add(pin); } const dot = mk(new THREE.CylinderGeometry(cm(.2), cm(.2), cm(.1), 8), '#fff', p.kind === 'tune' ? '#7fd0ff' : '#ff6a5c'); dot.position.set(cm(-.8), cm(.3), 0); gg.add(dot); gg.userData.dot = dot; o = gg; size = [2.4, .5, 1.6]; break; }
       default: continue;
@@ -5240,7 +5386,9 @@ function designPrompt(c, idea, gives) {
 Circuits (from what you have studied): inputs ${['switch', ...ins].join(', ')}${ins.includes('button') ? ' (button: on while pressed)' : ''}${ins.includes('motion') ? ' (motion: on when someone is near)' : ''}${ins.includes('sound') ? ' (sound: on while it hears music or talking)' : ''}. Outputs: led, motor, servo${gives.has('buzzer') ? ', buzzer' : ''}, chip tune. Put a "chip logic" part on it, wire the battery to it and to the outputs, then add logic lines:
 LOGIC <name> = ${opHelp.join(' | ') || '<input>'}
 OUT <output part id> = <input or logic name>
-An output with an OUT line is switched by the logic chip; outputs without one simply run when powered.` : '';
+An output with an OUT line is switched by the logic chip; outputs without one simply run when powered.
+Chips from the chip library can go in too: add PART <id>: chip burned <chip name>, then LOGIC <out1>, <out2> = <chip name>(<input>, <input>) in <id>, and OUT lines from its outputs. Chips you can use:
+${chipLibLines(8)}` : '';
   const sys = `You are ${c.name}, ${c.persona}. You are an inventor at a 3D printer. You design small things from simple parts, sizes in centimetres.`;
   const user = `Design: ${idea}.
 Write the design in exactly this format and nothing else:
@@ -5293,6 +5441,8 @@ async function doMake(c, o, mk) {
   if (mk.assemble) return doAssemble(c, o, mk.assemble);
   if (mk.plan) return followPlan(c, o, mk.plan);
   if (mk.burn) return doBurn(c, o, mk.burn);
+  if (mk.chipDesign) return doChipDesign(c, o, mk.chipDesign);
+  if (mk.chipPrint) { const id = chipId(mk.chipPrint), ch = chipLib[id] || Object.values(chipLib).find(x => chipId(x.title) === id || x.title.toLowerCase().includes(String(mk.chipPrint).toLowerCase())); if (!ch) return `${c.name} looked in the chip library for "${mk.chipPrint}", but there's no chip by that name.`; mk = { ...mk, idea: `the ${ch.title} chip`, design: parseDesign(chipPartDesign(ch)), name: `${trimTxt(ch.title, 30)} chip`, fromPlan: 'the chip library' }; }
   if (mk.cad) { const x = findCad(mk.cad); if (!x) return `${c.name} looked in the CAD library for "${mk.cad}", but there's no design by that name.`; const d = parseDesign(x.design); if (!d) return `${c.name} couldn't open the CAD design "${x.name}".`; mk = { ...mk, idea: x.name, design: d, name: x.name, fromPlan: 'CAD library' }; }
   const idea = mk.idea || 'something useful for the apartment', small = c.backend === 'cpu' && !cloudReady();
   // 0. circuits need know-how: if the idea calls for some the robot hasn't learned, it studies first (up to two chapters)
@@ -5393,11 +5543,28 @@ async function assembleMakes(a, b, place, rot, flip, links, who, c) {
   // wiring between modules: a sensor, button or logic signal in one drives a motor, light, buzzer or speaker in the other
   const wired = [], miss = [];
   const pid = (mod, part) => { const isB = b.name.toLowerCase().includes(mod) || mod.includes(b.name.toLowerCase()), isA = a.name.toLowerCase().includes(mod) || mod.includes(a.name.toLowerCase()); const id = isB && !isA ? (g.ren[part] || part) : part; return g.d.parts.some(p => p.id === id) || g.d.logic.some(L => L.name === id) ? id : null; };
+  // a printed chip's pins: "chip.a" → that chip part, input or output pin number
+  const chipPin = (mod, pin) => {
+    const isB = b.name.toLowerCase().includes(mod) || mod.includes(b.name.toLowerCase()), isA = a.name.toLowerCase().includes(mod) || mod.includes(a.name.toLowerCase());
+    const from = isB && !isA ? db : da, chipsHere = from.parts.filter(q => q.type === 'chip' && q.kind === 'burned' && chipLib[q.chip]);
+    for (const q of chipsHere) { const ch = chipLib[q.chip], id = from === db ? (g.ren[q.id] || q.id) : q.id, i = ch.ins.indexOf(pin), o = ch.outs.indexOf(pin); if (i >= 0) return { id, ch, dir: 'in', i }; if (o >= 0) return { id, ch, dir: 'out', i: o }; }
+    return null;
+  };
+  // the chip's place in the machine's logic: one CHIP line per printed chip, made the first time something is wired to it
+  const callFor = cp => { let L = g.d.logic.find(x => x.op === 'CHIP' && x.part === cp.id); if (!L) { L = { name: cp.id + '_' + cp.ch.outs[0], op: 'CHIP', chip: cp.ch.name, part: cp.id, args: cp.ch.ins.map(() => '0'), outs: cp.ch.outs.map(o => cp.id + '_' + o) }; g.d.logic.push(L); } return L; };
+  const isOut = id => { const p = g.d.parts.find(q => q.id === id); return p && OUTPUT_PARTS.includes(p.type) && !(p.type === 'chip' && (p.kind === 'logic' || p.kind === 'burned')); };
+  const isSig = id => g.d.logic.some(L => L.name === id || (L.outs || []).includes(id)) || INPUT_PARTS.includes((g.d.parts.find(q => q.id === id) || {}).type);
   for (const [m1, p1, m2, p2] of links || []) {
-    const x = pid(m1, p1), y = pid(m2, p2); if (!x || !y) { miss.push(`${m1}.${p1} → ${m2}.${p2}`); continue; }
-    const isOut = id => { const p = g.d.parts.find(q => q.id === id); return p && OUTPUT_PARTS.includes(p.type) && !(p.type === 'chip' && p.kind === 'logic'); };
-    const isSig = id => g.d.logic.some(L => L.name === id) || INPUT_PARTS.includes((g.d.parts.find(q => q.id === id) || {}).type);
-    if (isOut(y) && isSig(x)) { g.d.outs[y] = x; wired.push(`${x} → ${y}`); } else if (isOut(x) && isSig(y)) { g.d.outs[x] = y; wired.push(`${y} → ${x}`); } else miss.push(`${m1}.${p1} → ${m2}.${p2}`);
+    const c1 = chipPin(m1, p1), c2 = chipPin(m2, p2), x = c1 ? null : pid(m1, p1), y = c2 ? null : pid(m2, p2);
+    const sigOf = (cp, id) => cp ? (cp.dir === 'out' ? callFor(cp).outs[cp.i] : null) : id && isSig(id) ? id : null;
+    const intoChip = (cp, sig) => { const L = callFor(cp); L.args[cp.i] = sig; g.d.logic = [...g.d.logic.filter(q => q !== L), L]; };   // a chip comes after whatever feeds it
+    let done = false;
+    for (const [fromCp, fromId, toCp, toId, txt] of [[c1, x, c2, y, `${m1}.${p1} → ${m2}.${p2}`], [c2, y, c1, x, `${m2}.${p2} → ${m1}.${p1}`]]) {
+      const sig = sigOf(fromCp, fromId); if (!sig) continue;
+      if (toCp && toCp.dir === 'in') { intoChip(toCp, sig); wired.push(txt); done = true; break; }
+      if (!toCp && toId && isOut(toId)) { g.d.outs[toId] = sig; wired.push(txt); done = true; break; }
+    }
+    if (!done) miss.push(`${m1}.${p1} → ${m2}.${p2}`);
   }
   const chk = checkDesign(g.d), v = verifyCircuit(chk.d, chipLib);
   if (c) {
@@ -5423,7 +5590,7 @@ async function assembleMakes(a, b, place, rot, flip, links, who, c) {
   layoutMakes(); saveMakes();
   const t = `${who} assembled the ${b.name} ${place === 'on' ? 'on top of' : place === 'under' ? 'underneath' : place === 'front of' ? 'in front of' : place === 'behind' ? 'behind' : 'to the ' + place} the ${a.name}${rot ? `, turned ${rot}°` : ''}${flip ? ', upside down' : ''}, making the machine “${m.name}”${wired.length ? `, wired ${wired.join(', ')}` : ''}.`;
   chatAdd('ev', '', '🔩 ' + t + (v.faults.length ? ` The computer found a problem: ${v.faults[0]}` : v.notes.length ? ` The computer says: ${v.notes[0]}` : ''));
-  if (miss.length) chatAdd('ev', '', `⚠️ Couldn't wire ${miss.join(', ')}: one side has to be a sensor, button or logic signal and the other a motor, light, buzzer or speaker.`);
+  if (miss.length) chatAdd('ev', '', `⚠️ Couldn't wire ${miss.join(', ')}: one side has to be a sensor, button, logic signal or chip output, and the other a motor, light, buzzer, speaker, servo or chip input.`);
   if (!c) { events.push({ text: t, left: 2 }); transcript.push({ who: 'Event', text: t }); if (transcript.length > 30) transcript.shift(); }
   return { ok: true, text: t, m, v };
 }
@@ -5609,11 +5776,154 @@ function showCircuit(m, d) {
     const pr = el('button', '', 'Print the schematic'); pr.type = 'button'; pr.onclick = () => printPaper({ kind: 'schematic', title: m.name, src: m.design }, 'visitor').then(() => toast('Printed: tap the paper printer to see it')); bt.append(pr);
     if (d.logic.length) { const bu = el('button', '', 'Burn into a chip'); bu.type = 'button'; bu.onclick = () => { if (visitorBurn(m)) showCircuit(m, d); }; bt.append(bu); }
     b.append(bt);
-    const chips = Object.values(chipLib);
-    if (chips.length) {
-      b.append(el('p', 'hint', 'Burned chips (reusable in any design as PART x: chip burned NAME):'));
-      for (const ch of chips) { const it = el('div', 'sheetItem'); it.append(el('div', '', `${ch.name}${ch.title ? ' (from ' + ch.title + ')' : ''}`), el('div', 'meta', `in: ${ch.ins.join(', ')} · out: ${ch.outs.join(', ')}${ch.by ? ' · by ' + ch.by : ''}`)); const de = el('button', '', 'Delete'); de.type = 'button'; deleteConfirm(de, 'Delete', () => { delete chipLib[ch.name]; saveChips(); it.remove(); toast(`Chip ${ch.name} deleted`); }); it.append(de); b.append(it); }
+    { const cl = el('button', '', 'Open the Chip Lab'); cl.type = 'button'; cl.onclick = () => showChipLab(); const bb = el('div', 'btns'); bb.append(cl); b.append(bb); }
+  });
+}
+/* ---------- Chip Lab on the computer: the robots design chips, test them, and print them as parts ---------- */
+const chipPinList = ch => `IN ${ch.ins.join(', ')} → OUT ${ch.outs.join(', ')}`;
+const chipUsage = ch => `LOGIC ${ch.outs.join(', ')} = ${ch.name}(${ch.ins.join(', ')})`;
+function chipLibLines(n = 10) { return Object.values(chipLib).slice(-n).map(ch => `${ch.name} (${ch.title}): ${chipPinList(ch)}`).join('\n'); }
+// the Chip Lab window on the computer screen: pins on the left, the inside on the right, the test results at the bottom
+function screenChip(ch, phase, tab) {
+  const g = scrCanvas.getContext('2d'), W = 512, H = 384;
+  g.fillStyle = '#0d1410'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#1f4d2e'; g.fillRect(0, 0, W, 24); g.fillStyle = '#d8ffe2'; g.font = 'bold 14px ui-monospace, Menlo, monospace'; g.fillText(`CHIP LAB · ${trimTxt(ch.title || ch.name, 28)}`, 8, 17);
+  g.fillStyle = '#7fffb0'; g.font = '12px ui-monospace, Menlo, monospace'; g.fillText(phase || '', W - 8 - g.measureText(phase || '').width, 17);
+  // the chip package with its pins
+  const n = Math.max(ch.ins.length, ch.outs.length, 2), top = 44, bh = n * 22 + 16;
+  g.fillStyle = '#17171b'; g.fillRect(70, top, 100, bh); g.strokeStyle = '#5a6'; g.strokeRect(70.5, top + .5, 100, bh);
+  g.fillStyle = '#e8e8e8'; g.font = 'bold 11px ui-monospace, Menlo, monospace'; g.textAlign = 'center'; g.fillText(trimTxt(ch.name, 12), 120, top + bh / 2 + 4); g.textAlign = 'left';
+  ch.ins.forEach((p, i) => { const y = top + 18 + i * 22; g.fillStyle = '#cfd3d8'; g.fillRect(52, y - 2, 18, 4); g.fillStyle = '#9fd8ff'; g.fillText(trimTxt(p, 7), 4, y + 4); });
+  ch.outs.forEach((p, i) => { const y = top + 18 + i * 22; g.fillStyle = '#cfd3d8'; g.fillRect(170, y - 2, 18, 4); g.fillStyle = '#ffd36b'; g.fillText(trimTxt(p, 8), 192, y + 4); });
+  // the inside, line by line
+  g.fillStyle = '#9fe8b4'; g.font = '12px ui-monospace, Menlo, monospace';
+  const lines = chipText(ch).split('\n').slice(3, 18);
+  lines.forEach((l, i) => g.fillText(trimTxt(l, 32), 262, 44 + i * 16));
+  // the test: truth table or timing chart
+  if (tab && tab.rows) {
+    const y0 = Math.max(top + bh + 14, 46 + lines.length * 16 + 6), cols = [...tab.ins, ...tab.outs].slice(0, 12), cw = Math.min(38, (W - 16) / cols.length);
+    g.fillStyle = '#16301f'; g.fillRect(4, y0 - 12, W - 8, H - y0 + 8);
+    g.font = '11px ui-monospace, Menlo, monospace'; cols.forEach((c, k) => { g.fillStyle = k < tab.ins.length ? '#9fd8ff' : '#ffd36b'; g.fillText(trimTxt(c, 5), 8 + k * cw, y0); });
+    const rows = tab.rows.slice(0, Math.floor((H - y0 - 8) / 13));
+    rows.forEach((r, j) => cols.forEach((c, k) => { const v = k < tab.ins.length ? r.inp[c] : r.out[c]; g.fillStyle = v ? (k < tab.ins.length ? '#9fd8ff' : '#ffd36b') : '#3d5a46'; g.fillText(v ? '1' : '0', 12 + k * cw, y0 + 14 + j * 13); }));
+  }
+  scrTex.needsUpdate = true; screenTitle = `Chip Lab: the ${ch.title || ch.name} chip (${chipPinList(ch)})`;
+}
+// pick a chip in the library that fits the idea, for when a mind can't write one itself
+function chipForIdea(idea) {
+  const t = String(idea || '').toLowerCase();
+  const map = [[/add|sum|plus|math|calcul/, 'fulladder'], [/two.?bit|bigger add/, 'twobitadder'], [/count|tally|score/, 'twobitcounter'], [/memor|remember|store|bit/, 'memorybit'], [/select|choose|switch between|mux/, 'selector'], [/decod|which one|address/, 'decoder'], [/vote|majority|agree/, 'majorityvote'], [/wall|bump|avoid|robot|drive|steer/, 'wallhugger']];
+  for (const [re, id] of map) if (re.test(t) && chipLib[id]) return id;
+  return 'halfadder';
+}
+async function doChipDesign(c, o, idea) {
+  const cp = PLACES.find(p => p.key === 'computer');
+  await walkTo(c, cp.pos[0], cp.pos[1], cp.look[0], cp.look[1], 'computer');
+  c.anim = 'type'; c.animT = 20;
+  const small = c.backend === 'cpu' && !cloudReady(), have = circuitSkills(c.mind.know);
+  think(c, `A chip for ${idea}: what goes in, what comes out, and which gates in between?`);
+  screenChip({ title: idea, name: chipId(idea), ins: [], outs: [], logic: [] }, 'NEW CHIP');
+  const sys = `You are ${c.name}, ${c.persona}. You design digital logic chips in the Chip Lab, like Robot Odyssey's Innovation Lab.`;
+  const user = `Design a chip for: ${idea}.
+Write it in exactly this format and nothing else:
+CHIP: <a short name>
+IN: <up to 8 input pin names, comma separated>
+OUT: <up to 8 output pin names>
+<name> = <a> AND <b>        (also OR, XOR, NAND, NOR)
+<name> = NOT <a>
+<name> = TOGGLE <a>        (flips each time a turns on)
+<name> = DFF <data> <clock> (remembers data when clock turns on)
+<name> = LATCH <set> <reset>
+<name1>, <name2> = <chip>(<a>, <b>, ...)   (a chip from the library, used inside this one)
+Every name must be defined before it is used, and every OUT pin must get a value.
+Chips in the library:
+${chipLibLines(12)}
+Example:
+${chipText(chipLib.fulladder || parseChip(STOCK_CHIPS[1]))}`;
+  let ch = null, by = 'the chip library';
+  if (!small) {
+    let msgs = [{ role: 'system', content: sys }, { role: 'user', content: user }];
+    for (let k = 0; k < 2 && !ch; k++) {
+      const txt = await compose(c, sys, k ? `${user}\n\nYour last try:\n${msgs.tried}\n\nThe Chip Lab found: ${msgs.err}. Fix it.` : user, 260).catch(() => null);
+      if (!txt || !txt.text) break;
+      const t2 = String((txt && txt.text) || '').replace(/```\w*/g, ''), cand = parseChip(t2);
+      screenChip(cand, k ? 'CHECKING AGAIN' : 'CHECKING');
+      await sleep(1200);
+      if (!cand.errors.length && cand.logic.length) { ch = cand; by = 'its own design'; } else { msgs.tried = t2; msgs.err = cand.errors.slice(0, 3).join('; ') || 'no logic inside'; chatAdd('ev', '', `🔧 The Chip Lab on “${cand.title || idea}”: ${msgs.err}`); }
     }
+  }
+  if (!ch) {
+    const id = chipForIdea(idea), base = chipLib[id];
+    think(c, `I'll study the ${base.title} chip first and build on it.`);
+    screenChip(base, 'STUDYING', chipSequential(id) ? chipTiming(id, 10) : chipTable(id)); await sleep(2500);
+    learnKnow(c, `Chip "${base.name}" (${base.title}): ${chipPinList(base)}. Inside: ${chipText(base).split('\n').slice(3).join('; ')}. Use it in a design: ${chipUsage(base)}`, `chip: ${base.name}`, 7);
+    remember(c, 'did', `I studied the ${base.title} chip in the Chip Lab, to learn how to build chips for ${idea}.`, { imp: 5 });
+    return `${c.name} studied the ${base.title} chip in the Chip Lab (${chipPinList(base)}), to learn how to build a chip for ${idea}.`;
+  }
+  // test it: every input combination, or a timing run if it has memory or a clock
+  if (chipLib[ch.name] && chipLib[ch.name].stock) ch.name = chipId(ch.title + 'x');
+  const prev = chipLib[ch.name];
+  chipLib[ch.name] = { ...ch, by: c.name, t: Date.now(), rev: prev ? (prev.rev || 1) + 1 : 1 };
+  const seq = chipSequential(ch.name), tab = seq ? chipTiming(ch.name, 12) : chipTable(ch.name);
+  screenChip(chipLib[ch.name], seq ? 'TIMING TEST' : 'TRUTH TABLE', tab); await sleep(3200);
+  saveChips();
+  const gates = chipGates(ch.name);
+  chatAdd('ev', '', `🧠 ${c.name} designed the ${ch.title} chip in the Chip Lab: ${chipPinList(ch)}, ${gates} gate${gates === 1 ? '' : 's'} inside${ch.logic.some(L => L.op === 'CHIP') ? ', built from smaller chips' : ''}`);
+  try { await printPaper({ kind: 'plan', title: `${ch.title} chip`, src: chipText(ch) + '\n\nTEST:\n' + tab.rows.slice(0, 16).map(r => [...tab.ins.map(x => r.inp[x] ? 1 : 0), '→', ...tab.outs.map(x => r.out[x] ? 1 : 0)].join(' ')).join('\n') }, c.name); } catch (e) { console.warn(e); }
+  remember(c, 'did', `I designed and tested the ${ch.title} chip (${chipPinList(ch)}) in the Chip Lab. It is in the chip library: print it with MAKE: print chip ${ch.name}, or use it in a design with ${chipUsage(ch)}.`, { imp: 7 });
+  remember(o, 'saw', `${c.name} designed the ${ch.title} chip in the Chip Lab.`);
+  learnKnow(c, `My chip "${ch.name}" (${ch.title}): ${chipPinList(ch)}. Inside: ${chipText(ch).split('\n').slice(3).join('; ')}. Use: ${chipUsage(ch)}`, `chip: ${ch.name}`, 8);
+  return `${c.name} designed the ${ch.title} chip in the Chip Lab and tested it (${chipPinList(ch)}).`;
+}
+// a printed chip, as a part that can be assembled onto any machine and wired to its sensors, buttons, motors and lights
+const chipPartDesign = ch => `NAME: ${trimTxt(ch.title, 30)} chip\nPART pkg: chip burned ${ch.name}`;
+// the visitor's Chip Lab: every chip in the library, its pins, what's inside, its test, and printing it as a part
+function chipTestTable(id) {
+  const seq = chipSequential(id), tab = seq ? chipTiming(id, 12) : chipTable(id); if (!tab) return el('p', 'hint', 'No test.');
+  const wrap = el('div', ''), tb = document.createElement('table'); tb.className = 'tt';
+  const hr = document.createElement('tr'); for (const h of [...(seq ? ['step'] : []), ...tab.ins, '→', ...tab.outs]) { const th = document.createElement('th'); th.textContent = h; hr.append(th); } tb.append(hr);
+  tab.rows.forEach((r, k) => { const tr = document.createElement('tr'); for (const x of [...(seq ? [k] : []), ...tab.ins.map(i => r.inp[i]), null, ...tab.outs.map(o => r.out[o])]) { const td = document.createElement('td'); td.textContent = x === null ? '' : typeof x === 'number' ? x : x ? '1' : '0'; if (x === true) td.className = 'on'; tr.append(td); } tb.append(tr); });
+  wrap.append(el('p', 'hint', seq ? 'Timing test: it has memory, so the inputs change step by step (the first input ticks on and off like a clock) and you can watch the outputs follow.' : `Truth table: every combination of inputs${tab.more ? ' (the first 6 inputs; the rest held at 0)' : ''}.`), tb);
+  return wrap;
+}
+function showChipLab(selId) {
+  openSheet('Chip Lab', b => {
+    b.append(el('p', 'hint', 'Logic chips designed on the computer, like Robot Odyssey\'s Innovation Lab: gates, flip-flops and other chips inside, up to 8 inputs and 8 outputs. Print one and it becomes a part: assemble it onto any machine and wire the machine\'s buttons and sensors to its inputs, and its outputs to motors, lights, buzzers, speakers and servos. Ask: "Moss, design a chip that counts claps", "Pip, print the full adder chip".'));
+    const bt0 = el('div', 'btns'), nb = el('button', '', 'New chip'); nb.type = 'button'; nb.onclick = () => showChipEditor(null); bt0.append(nb); b.append(bt0);
+    const all = Object.values(chipLib).sort((x, y) => (x.stock ? 1 : 0) - (y.stock ? 1 : 0) || (y.t || 0) - (x.t || 0));
+    for (const ch of all) {
+      const it = el('div', 'sheetItem'), nested = ch.logic.filter(L => L.op === 'CHIP').map(L => L.chip);
+      it.append(el('div', '', `${ch.title} · ${ch.name}`), el('div', 'meta', `${chipPinList(ch)} · ${chipGates(ch.name)} gate${chipGates(ch.name) === 1 ? '' : 's'} inside${nested.length ? ' · uses ' + [...new Set(nested)].join(', ') : ''}${chipSequential(ch.name) ? ' · has memory' : ''} · ${ch.stock ? 'stock chip' : 'by ' + (ch.by || '?')}`));
+      if (selId === ch.name) { it.append(el('div', 'page', chipText(ch)), chipTestTable(ch.name), el('p', 'hint', `In a machine design: PART x: chip burned ${ch.name}, then ${chipUsage(ch)} in x. Or assemble the printed chip onto a machine and wire, for example, machine.button to chip.${ch.ins[0]} and chip.${ch.outs[0]} to machine.light.`)); }
+      const bt = el('div', 'mbtns'), te = el('button', '', selId === ch.name ? 'Hide' : 'Look inside & test'), ed = el('button', '', ch.stock ? 'Copy & change' : 'Edit'), pr = el('button', '', 'Print it'), dl = el('button', '', 'Delete');
+      for (const q of [te, ed, pr, dl]) q.type = 'button';
+      te.onclick = () => showChipLab(selId === ch.name ? null : ch.name); ed.onclick = () => showChipEditor(ch);
+      pr.onclick = async () => { if (printing) { toast('The 3D printer is busy; try again when it finishes'); return; } sheet.hidden = true; await visitorPrint(chipPartDesign(ch)); };
+      const users = Object.values(chipLib).filter(x => x !== ch && x.logic.some(L => L.op === 'CHIP' && L.chip === ch.name));
+      if (ch.stock) dl.hidden = true;
+      deleteConfirm(dl, 'Delete', () => { if (users.length) { toast(`The ${users.map(x => x.title).join(', ')} chip uses it inside, so delete that first`, 5000); return; } delete chipLib[ch.name]; saveChips(); showChipLab(); });
+      bt.append(te, ed, pr, dl); it.append(bt); b.append(it);
+    }
+  });
+}
+function showChipEditor(ch) {
+  openSheet(ch && !ch.stock ? `Chip Lab: ${ch.title}` : 'Chip Lab: new chip', b => {
+    b.append(el('p', 'hint', 'CHIP: name · IN: pins · OUT: pins, then one line per signal: "x = a AND b" (OR, XOR, NAND, NOR), "x = NOT a", "q = TOGGLE a", "q = DFF data clock", "q = LATCH set reset", or a chip inside: "s, c = halfadder(a, b)". Every name must be made before it is used.'));
+    const ta = document.createElement('textarea'); ta.rows = 11; ta.style.cssText = 'width:100%;font:13px ui-monospace,Menlo,monospace';
+    ta.value = ch ? (ch.stock ? chipText(ch).replace(/^CHIP: (.+)$/m, 'CHIP: My $1') : chipText(ch)) : 'CHIP: Three Way Adder\nIN: a, b, c\nOUT: s, carry\ns, carry = fulladder(a, b, c)';
+    const msg = el('p', 'hint'), test = el('div', '');
+    let tm = 0;
+    const upd = () => { clearTimeout(tm); tm = setTimeout(() => {
+      test.innerHTML = ''; const c2 = parseChip(ta.value);
+      if (c2.errors.length) { msg.className = 'hint warn'; msg.textContent = 'The Chip Lab says: ' + c2.errors.slice(0, 4).join('; '); return; }
+      const tmpId = '__try', keep = LOGIC_CHIPS[tmpId]; LOGIC_CHIPS[tmpId] = { ...c2, name: tmpId };
+      try { msg.className = 'hint'; msg.textContent = `It works: ${chipPinList(c2)}, ${chipGates(tmpId)} gates inside.`; test.append(chipTestTable(tmpId)); } finally { if (keep) LOGIC_CHIPS[tmpId] = keep; else delete LOGIC_CHIPS[tmpId]; }
+    }, 400); };
+    ta.oninput = upd;
+    const bt = el('div', 'btns'), sv = el('button', '', 'Save to the chip library'), bk = el('button', '', '← Chip Lab'); sv.type = bk.type = 'button';
+    sv.onclick = () => { const c2 = parseChip(ta.value); if (c2.errors.length) { toast('Fix it first: ' + c2.errors[0], 5000); return; } if (chipLib[c2.name] && chipLib[c2.name].stock) { toast('That name belongs to a stock chip; give yours another name'); return; } const prev = chipLib[c2.name]; chipLib[c2.name] = { ...c2, by: firstCap(visitorRef()), t: Date.now(), rev: prev ? (prev.rev || 1) + 1 : 1 }; saveChips(); toast(`Saved the ${c2.title} chip`); showChipLab(c2.name); };
+    bk.onclick = () => showChipLab();
+    bt.append(sv, bk); b.append(ta, bt, msg, test); upd();
   });
 }
 /* ---------- RoboCAD: the design program on the computer ----------
@@ -6000,10 +6310,10 @@ async function unloadAll() {
   const pk = $('#provKeys'); pk.innerHTML = '';
   for (const p of PROVIDERS) {
     const mkEl = (t, c) => { const x = document.createElement(t); x.className = c; return x; }, row = mkEl('div', 'provRow'), lab = mkEl('label', 'pick'), inp = document.createElement('input'), mod = document.createElement('input');
-    lab.append(document.createTextNode(`${p.name} key (${p.note}) `)); const a = document.createElement('a'); a.href = p.keyUrl; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'get a free key'; lab.append(a, inp);
+    { const sp = document.createElement('span'); sp.textContent = `${p.name} key (${p.note}) `; lab.append(sp); } const a = document.createElement('a'); a.href = p.keyUrl; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'get a free key'; lab.append(a, inp);
     inp.type = 'password'; inp.autocomplete = 'off'; inp.placeholder = 'paste key'; inp.value = provKey(p);
     inp.onchange = () => { store.set('key_' + p.id, inp.value.trim()); delete provDown[p.id]; cloudDownUntil = 0; show(); toast(inp.value.trim() ? `${p.name} key saved on this device` : `${p.name} key removed`); };
-    const ml = mkEl('label', 'pick small'); ml.append(document.createTextNode('model'), mod); mod.value = provModel(p); mod.autocomplete = 'off';
+    const ml = mkEl('label', 'pick small'); { const sp = document.createElement('span'); sp.textContent = 'model'; ml.append(sp, mod); } mod.value = provModel(p); mod.autocomplete = 'off';
     mod.onchange = () => { store.set('model_' + p.id, mod.value.trim() === p.model ? '' : mod.value.trim()); delete provDown[p.id]; toast(`${p.name} model: ${provModel(p)}`); };
     row.append(lab, ml); pk.append(row);
   }
@@ -6375,7 +6685,7 @@ function showScreen() {
 }
 function showComputer() {
   openSheet('The computer', b => {
-    const bt = el('div', 'btns'), sc = el('button', '', 'Watch the screen'), cb = el('button', '', `RoboCAD library (${cadLib.length} design${cadLib.length === 1 ? '' : 's'})`), nb = el('button', '', 'New CAD design'); sc.type = cb.type = nb.type = 'button';
+    const bt = el('div', 'btns'), sc = el('button', '', 'Watch the screen'), cb = el('button', '', `RoboCAD library (${cadLib.length} design${cadLib.length === 1 ? '' : 's'})`), nb = el('button', '', 'New CAD design'); sc.type = cb.type = nb.type = 'button'; const cl = el('button', '', 'Chip Lab'); cl.type = 'button'; cl.onclick = () => showChipLab(); bt.append(cl);
     sc.onclick = () => showScreen(); cb.onclick = () => showCadLibrary(); nb.onclick = () => showCadEditor(null); bt.append(sc, cb, nb); b.append(bt, el('h3', '', 'What they looked up'));
     if (!browse.length) { b.append(el('p', 'hint', "They haven't used the internet yet. Try asking: \"Moss, look up the Rideau Canal\".")); return; }
     for (const x of browse.slice().reverse()) {
@@ -6487,6 +6797,7 @@ $('#mkRestock').onclick = () => { setCells(CELLS_MAX); renderWorkshop(); toast('
 $('#mkTplGo').onclick = () => { if (printing) { toast('The printer is busy'); return; } const v = $('#mkTpl').value; visitorPrint(v.startsWith('c:') ? CIRCUIT_TEMPLATES[v.slice(2)] : MAKE_TEMPLATES[v]); };
 $('#mkGlueRestock').onclick = () => { setGlue(GLUE_MAX); toast('A fresh bottle of super glue'); events.push({ text: `${firstCap(visitorRef())} put fresh super glue on the workbench.`, left: 1 }); };
 $('#mkCad').onclick = () => showCadLibrary();
+$('#mkChips').onclick = () => showChipLab();
 $('#mkAsmGo').onclick = async () => {
   const a = makes.find(m => String(m.id) === $('#mkAsmA').value), b = makes.find(m => String(m.id) === $('#mkAsmB').value);
   if (!a || !b || a === b) { toast('Pick two different things'); return; }
@@ -6667,7 +6978,7 @@ async function runLabAction(c, act) {
 renderMem(); loadMinds(); loadProjects(); loadLibrary(); loadBrowse(); loadMakes().then(() => initPhysics()).catch(e => console.warn(e));
 
 
-if (/[?&]debug\b/.test(location.search)) window.__pm = { THREE, camera, controls, scene, chars, renderer, doMusic, parseMusic, radio, printPaper, showPrintouts, renderPrintout, doCAD, doStudy, showTypewriter, showComputer, showShelf, visitorPrint, doMake, toggleMake, makeSTL, glueMakes, pressMake, showCircuit, learnKnow, circuitSkills, showWorkshop, makeTime, recoverAI, begin, lookCloser, endCloseUp, setMainView, doHands, parseHands, syncMakeSpots, get closeUp() { return closeUp; }, get running() { return running; }, get transcript() { return transcript; }, setBackend: (b, m) => { aiBackend = b; if (m) aiMode = m; }, get aiState() { return { aiBackend, aiMode, LITE, IGPU, GPU_NAME }; }, get glue() { return glue; }, get makes() { return makes; }, get library() { return library; }, assembleMakes, doAssemble, followPlan, doBurn, burnFrom, deleteMake, setMute, soundParts, verifyCircuit, parseDesign, get chipLib() { return chipLib; }, PHYS, PROPS, physStep, setPhysics, think, say, readBoard, pinPrintout, showBoard, useComputer, cadDraw, screenCAD, showCadLibrary, showCadEditor, cloudCall, get cadLib() { return cadLib; }, provDown, get printouts() { return printouts; }, get projects() { return projects; } };   // for testing only
+if (/[?&]debug\b/.test(location.search)) window.__pm = { THREE, camera, controls, scene, chars, renderer, doMusic, parseMusic, radio, printPaper, showPrintouts, renderPrintout, doCAD, doStudy, showTypewriter, showComputer, showShelf, visitorPrint, doMake, toggleMake, makeSTL, glueMakes, pressMake, showCircuit, learnKnow, circuitSkills, showWorkshop, makeTime, recoverAI, begin, lookCloser, endCloseUp, setMainView, doHands, parseHands, syncMakeSpots, get closeUp() { return closeUp; }, get running() { return running; }, get transcript() { return transcript; }, setBackend: (b, m) => { aiBackend = b; if (m) aiMode = m; }, get aiState() { return { aiBackend, aiMode, LITE, IGPU, GPU_NAME }; }, get glue() { return glue; }, get makes() { return makes; }, get library() { return library; }, assembleMakes, doAssemble, followPlan, doBurn, burnFrom, deleteMake, setMute, soundParts, verifyCircuit, parseDesign, get chipLib() { return chipLib; }, PHYS, PROPS, physStep, setPhysics, think, say, readBoard, pinPrintout, showBoard, useComputer, showChipLab, showChipEditor, doChipDesign, chipPartDesign, pressMake, cadDraw, screenCAD, showCadLibrary, showCadEditor, cloudCall, get cadLib() { return cadLib; }, provDown, get printouts() { return printouts; }, get projects() { return projects; } };   // for testing only
 const engSel = $('#engine'); if (!LLAMA) engSel.querySelector('option[value=native]').remove(); engSel.value = aiBackend;
 engSel.onchange = async () => {
   aiBackend = engSel.value; store.set('engine', aiBackend); running = false; await unloadAll(); loadedKey = '';
