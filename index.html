@@ -5855,7 +5855,7 @@ function inActivePlan(m) {
 }
 // what each robot could tidy away: their own creations, nobody has touched for a while, and not part of a plan in progress
 function tidyCandidates() {
-  const now = Date.now(), old = 20 * 60e3;
+  const now = Date.now(), old = 60 * 60e3;   // an hour unused (and an hour old) before it counts as no longer needed
   return makes.filter(m => robotMade(m.by) && now - (m.usedT || m.t) > old && now - m.t > old && !(m.prop && m.prop.holder) && !(printing && printing.m === m) && !inActivePlan(m)).sort((a, b) => (a.usedT || a.t) - (b.usedT || b.t));
 }
 async function robotDelete(c, o, what) {
