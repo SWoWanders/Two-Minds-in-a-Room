@@ -812,8 +812,10 @@ function parseHands(s, names) {
   if (!s) return null;
   s = String(s).toLowerCase().replace(/[*"`<>]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!s || NONE_RE.test(s)) return null;
-  let verb = null;
-  if (/\b(toss|throw|chuck|lob)\b/.test(s)) verb = 'toss';
+  let verb = null, on = null;
+  if (/\b(press|push|tap|poke|click)\b/.test(s) && !/\b(put|place)\b/.test(s)) verb = 'press';
+  else if (/\b(switch|flip|toggle)\b|\bturn (on|off)\b|\bturn (the |my |our )?.+ (on|off)\b/.test(s)) { verb = 'switch'; on = /\boff\b/.test(s) ? false : /\bon\b/.test(s) ? true : null; }
+  else if (/\b(toss|throw|chuck|lob)\b/.test(s)) verb = 'toss';
   else if (/\b(give|pass|offer)\b|\bhand (it|the|over|him|her|them)\b/.test(s)) verb = 'give';
   else if (/\b(put|place|set|leave|return|lay|rest)\b/.test(s)) verb = 'put';
   else if (/\b(drop|release|let go)\b/.test(s)) verb = (/\b(on|onto|in|into)\b/.test(s) ? 'put' : 'drop');
@@ -834,7 +836,7 @@ function parseHands(s, names) {
   if (verb === 'put') { const tail = s.replace(/^.*?\b(on|onto|in|into|back on|back to|to)\b/, ' '); const f = SURF_WORDS.find(([w]) => new RegExp('\\b' + w + '\\b').test(tail)) || SURF_WORDS.find(([w]) => new RegExp('\\b' + w + '\\b').test(s.replace(/\b(marker|pen)\b.*$/, ''))); surf = f ? f[1] : (/\bback\b/.test(s) ? 'home' : 'floor'); if (thing && /marker|eraser/.test(thing) && /\bback\b/.test(s) && !f) surf = 'tray'; }
   let to = null;
   if (verb === 'give' || verb === 'toss') to = (names || []).find(n => s.includes(n.toLowerCase())) || null;
-  return { verb, thing, side, surf, to };
+  return { verb, thing, side, surf, to, ...(verb === 'press' || verb === 'switch' ? { on } : {}) };
 }
 const POS_MAP = { 'top left': 'top left', 'upper left': 'top left', 'top right': 'top right', 'upper right': 'top right', 'bottom left': 'bottom left', 'lower left': 'bottom left', 'bottom right': 'bottom right', 'lower right': 'bottom right', 'top middle': 'top middle', 'top center': 'top middle', 'top centre': 'top middle', 'bottom middle': 'bottom middle', 'bottom center': 'bottom middle', 'bottom centre': 'bottom middle', 'top': 'top', 'upper': 'top', 'bottom': 'bottom', 'lower': 'bottom', 'left': 'left', 'right': 'right', 'middle': 'middle', 'center': 'middle', 'centre': 'middle' };
 // BOARD line → { verb: draw|write|erase, text, color, pos, scope }
@@ -896,7 +898,7 @@ function planGrammar(o) {
     `cmd ::= ${jv.join(' | ')}`,
     'side ::= ("L_" | "R_")?',
     `num ::= ${num}`,
-    'hands ::= "HANDS: " ("none" | ("grab " | "drop ") th | "put " th " on " sf | ("give " | "toss ") th " to " nm) "\\n"',
+    'hands ::= "HANDS: " ("none" | ("grab " | "drop " | "press the button on " | "switch on " | "switch off ") th | "put " th " on " sf | ("give " | "toss ") th " to " nm) "\\n"',
     `th ::= ${galt(['mug', 'ball', 'blue book', 'box', 'eraser', ...(o.made || [])])} | col " marker"`,
     `col ::= ${galt(COLOURS)}`,
     `sf ::= ${galt(['table', 'floor', 'shelf', 'desk', 'tray', 'bench', 'worktable'])}`,
@@ -914,7 +916,7 @@ function planGrammar(o) {
     `sty ::= ${galt(MUSIC_STYLES.slice(1))}`,
     `dsc ::= ${galt(MUSIC_DISCS)}`,
     'study ::= "STUDY: " ("none" | "book " [1-9] [0-9]?) "\\n"',
-    'make ::= "MAKE: " ("none" | "design a " [^\\n]{3,50} | "print design " [^\\n]{2,40} | "print chip " [^\\n]{2,30} | "glue " [^\\n]{3,60} | "assemble " [^\\n]{3,90} | "build plan " [0-9] [0-9]? | "burn a chip from " [^\\n]{2,40}) "\\n"'
+    'make ::= "MAKE: " ("none" | "design a " [^\\n]{3,50} | "print design " [^\\n]{2,40} | "print chip " [^\\n]{2,30} | "recycle " [^\\n]{2,40} | "glue " [^\\n]{3,60} | "assemble " [^\\n]{3,90} | "build plan " [0-9] [0-9]? | "burn a chip from " [^\\n]{2,40}) "\\n"'
   ].join('\n');
 }
 // Step 2: one spoken line.
@@ -925,7 +927,8 @@ function planWords(p, other) {
   if (p.place) w.push(`walk to the ${p.place}`);
   if (p.pose) w.push(p.pose);
   if (p.skill) w.push(`do your move "${p.skill}"`);
-  if (p.hands) { const h = p.hands; w.push(h.verb === 'put' ? `put the ${h.thing || 'thing'} on the ${h.surf}` : h.verb === 'give' || h.verb === 'toss' ? `${h.verb} the ${h.thing || 'thing'} to ${h.to || other}` : `${h.verb} the ${h.thing || 'thing'}`); }
+  if (p.hands && (p.hands.verb === 'press' || p.hands.verb === 'switch')) w.push(p.hands.verb === 'press' ? `press the button on the ${p.hands.thing}` : `switch the ${p.hands.thing} ${p.hands.on === false ? 'off' : 'on'}`);
+  else if (p.hands) { const h = p.hands; w.push(h.verb === 'put' ? `put the ${h.thing || 'thing'} on the ${h.surf}` : h.verb === 'give' || h.verb === 'toss' ? `${h.verb} the ${h.thing || 'thing'} to ${h.to || other}` : `${h.verb} the ${h.thing || 'thing'}`); }
   if (p.board) { const b = p.board; w.push(b.verb === 'write' ? `write "${b.text}" on the whiteboard` : b.verb === 'erase' ? 'wipe the whiteboard' : `${b.verb === 'sketch' ? 'sketch' : 'draw'} ${b.text || 'something'} on the whiteboard`); }
   if (p.make) { const k = p.make; w.push(k.glue ? `super-glue the ${k.glue.b} ${k.glue.place === 'on' ? 'onto' : k.glue.place} the ${k.glue.a}` : k.assemble ? `assemble the ${k.assemble.b} ${k.assemble.place === 'on' ? 'onto' : k.assemble.place} the ${k.assemble.a} at the workshop table` : k.plan ? `build the next part of plan #${k.plan}` : k.burn ? `burn the circuit from the ${k.burn} into a chip` : `design and 3D print ${/^(a|an|the|some|my|our)\b/i.test(k.idea || '') ? '' : /^[aeiou]/i.test(k.idea || '') ? 'an ' : 'a '}${k.idea}`); }
   if (p.study) w.push(`study${p.study.id ? ' book ' + p.study.id : ''} at the bookshelf`);
@@ -1787,6 +1790,7 @@ function parseMake(s) {
   if (/^(assemble|attach|mount|fit|bolt|clip)\b/i.test(t)) { const a = parseAssemble(t); return a ? { assemble: a } : null; }
   { const pm = t.match(/^(?:build|follow|make|carry out|do)\s+(?:the\s+)?(?:plan|blueprint)\s*#?\s*(\d{1,4})/i); if (pm) return { plan: +pm[1] }; }
   { const bm = t.match(/^burn\s+(?:a\s+)?chip\s+(?:from|of)\s+(?:the\s+)?(.{2,40})$/i); if (bm) return { burn: bm[1].trim() }; }
+  { const rm = t.match(/^(?:recycle|delete|scrap|throw away|throw out|bin|dismantle|take apart|clear away|get rid of|remove)\s+(.{2,60}?)[.!]*$/i); if (rm) return { recycle: rm[1].trim() }; }
   { const cm2 = t.match(/^print\s+(?:a\s+|the\s+|my\s+|our\s+)?(?:chip\s+(.{2,30})|(.{2,30}?)\s+chip)$/i); if (cm2) return { chipPrint: (cm2[1] || cm2[2]).replace(/[.!]+$/, '').trim() }; }
   { const pm = t.match(/^print\s+(?:the\s+|my\s+|our\s+)?(?:design\s+(?:for\s+|of\s+|called\s+)?(.{2,40})|(.{2,40}?)\s+design)$/i); if (pm) return { cad: (pm[1] || pm[2]).replace(/[.!]+$/, '').trim() }; }
   { const cm = t.match(/^(?:design|draw up|draw|model)\s+(?:a|an|the|some)?\s*(.{2,70}?)\s+(?:in|on|with)\s+(?:robo)?cad$/i) || t.match(/^(?:robo)?cad\s+(?:a|an|the|some)?\s*(.{2,70})$/i); if (cm) return { idea: cm[1].replace(/[.!]+$/, '').trim(), cadOnly: true }; }
@@ -3085,7 +3089,7 @@ for (const c of chars) Object.assign(c, { hold: { L: null, R: null }, armDof: { 
 const GRIP_PT = { power: [-.045, -.075, .005], pinch: [-.03, -.12, .045], two: [-.035, -.07, 0] };
 const gripLocal = (S, grip, out) => { const g = GRIP_PT[grip] || GRIP_PT.power, sx = S === 'L' ? 1 : -1; return out.set(g[0] * sx, g[1], g[2]); };
 const CARRY = { raise: 30, spread: 6, twist: 30, elbow: 85, wrist: 0, torso: null, crouch: null };
-const IKLIM = { raise: [-30, 170], spread: [-25, 120], twist: [-60, 80], elbow: [0, 140], torso: [-10, 60], crouch: [0, 1], wrist: [-40, 40] };
+const IKLIM = { raise: [-30, 170], spread: [-25, 120], twist: [-60, 80], elbow: [0, 140], torso: [-10, 88], crouch: [0, 1], wrist: [-60, 60] };   // deep enough to pick things up off the floor
 function ikMap(m, S, d) {
   setDOF(m, S + '_SHOULDER', 'raise', d.raise); setDOF(m, S + '_SHOULDER', 'spread', d.spread); setDOF(m, S + '_SHOULDER', 'twist', d.twist || 0);
   setDOF(m, S + '_ELBOW', 'bend', d.elbow); setDOF(m, S + '_WRIST', 'flex', d.wrist || 0);
@@ -3211,7 +3215,8 @@ async function grab(c, p, sidePref) {
   if (two) { if (c.hold.L || c.hold.R) return `${c.name} needs both hands free to lift the ${p.name}.`; S = 'R'; }
   else { S = sidePref && !c.hold[sidePref] ? sidePref : !c.hold.R ? 'R' : !c.hold.L ? 'L' : null; if (!S) return `${c.name}'s hands are both full.`; }
   const wp = p.obj.getWorldPosition(new THREE.Vector3());
-  const [ax, az] = approach(c, wp.x, wp.z, p.surf, p.surf === 'tray' ? .44 : .48);
+  const floorish = wp.y < .35;
+  const [ax, az] = approach(c, wp.x, wp.z, p.surf, p.surf === 'tray' ? .44 : floorish ? .34 : .48);
   await walkTo(c, ax, az, wp.x, wp.z, SURF[p.surf] ? SURF[p.surf].label : 'middle of the room');
   if (p.holder) return `${p.holder.c.name} got to the ${p.name} first.`;
   p.obj.getWorldPosition(wp);
@@ -3224,7 +3229,7 @@ async function grab(c, p, sidePref) {
     if (two) tgt.addScaledVector(left, (s === 'L' ? 1 : -1) * (Math.max(p.def.shape.w, p.def.shape.d) / 2 + .015));
     const sol = base
       ? solveIK(c, s, tgt, { end: p.def.grip, start: { raise: base.raise, spread: base.spread, elbow: base.elbow, torso: base.torso, crouch: base.crouch }, keys: ['raise', 'spread', 'elbow', 'twist'] })
-      : solveIK(c, s, tgt, { end: p.def.grip, torso: true, crouch: low, start: low ? { torso: 25, crouch: .45, raise: 50 } : { raise: 70, elbow: 25 } });
+      : solveIK(c, s, tgt, { end: p.def.grip, torso: true, crouch: low, keys: low ? ['raise', 'spread', 'elbow', 'twist', 'torso', 'crouch', 'wrist'] : undefined, iters: low ? 110 : 70, start: low ? { torso: wp.y < .35 ? 50 : 25, crouch: wp.y < .35 ? .8 : .45, raise: wp.y < .35 ? 30 : 50, elbow: wp.y < .35 ? 10 : 30 } : { raise: 70, elbow: 25 } });
     if (sol.err > .06) { for (const s2 of sides) { c.handOpen[s2] = false; c.armDof[s2] = null; } return `${c.name} reached for the ${p.name} but couldn't get a hand on it.`; }
     sols[s] = sol.d; if (!base) base = sol.d;
   }
@@ -3234,7 +3239,7 @@ async function grab(c, p, sidePref) {
   for (const s of sides) { c.grip[s] = computeGrip(c, s, p, p.def.grip); c.handOpen[s] = false; }
   await sleep(420);
   c.g.updateMatrixWorld(true);
-  attachTo(p, c, S);
+  attachTo(p, c, S); if (p.make) p.make.usedT = Date.now();
   for (const s of sides) c.armDof[s] = two ? { ...sols[s], torso: null, crouch: null, raise: sols[s].raise + 12 } : { ...CARRY };
   await sleep(650);
   return `${c.name} picked up the ${p.name}${two ? ' with both hands' : ` with ${sideWord(S)} hand`}.`;
@@ -3363,6 +3368,7 @@ function resolveProp(c, thing, verb) {
   return PROPS.find(p => p.name === thing) || null;
 }
 async function doHands(c, o, h) {
+  if (h.verb === 'press' || h.verb === 'switch') return useMake(c, o, h);
   const p = resolveProp(c, h.thing, h.verb);
   if (h.verb === 'grab') return p ? grab(c, p, h.side) : `${c.name} looked for ${h.thing ? 'a ' + h.thing : 'something'} to pick up, but there isn't one.`;
   if (!p) return `${c.name} isn't holding ${h.thing ? 'the ' + h.thing : 'anything'}.`;
@@ -3658,7 +3664,7 @@ BOARD: <draw IDEAS | sketch TITLE: freehand points | write "TEXT" | erase mine o
 COMPUTER: <computer command, or none>
 PROJECT: <write NUMBER | review NUMBER | start a KIND about TOPIC | read the board | none>
 STUDY: <book NUMBER | none>
-MAKE: <design a THING | print design NAME (from the CAD library) | print chip NAME (from the chip library) | assemble THING onto THING (turned 90, flipped) and wire THING.PART to THING.PART | build plan NUMBER | burn a chip from THING | glue THING onto THING | none>${opt.plan ? '' : '\nSAY: <sentence>'}
+MAKE: <design a THING | recycle THING (something you made and no longer use) | print design NAME (from the CAD library) | print chip NAME (from the chip library) | assemble THING onto THING (turned 90, flipped) and wire THING.PART to THING.PART | build plan NUMBER | burn a chip from THING | glue THING onto THING | none>${opt.plan ? '' : '\nSAY: <sentence>'}
 Places: ${PLACES.map(p => p.key).join(', ')}, stay.
 Poses: ${POSE_NAMES.join(', ')}${skillList(c)}, none.
 Things you can pick up: mug, ball, blue book, box (needs both hands), eraser, and dry-erase markers: black, red, blue, green, purple, orange${EXTRA_THINGS.length ? `, and things you printed: ${EXTRA_THINGS.slice(-8).join(', ')}` : ''}. Surfaces: table, floor, shelf, desk, tray (the whiteboard's marker tray), bench (the workbench), worktable (the workshop table).
@@ -3666,7 +3672,7 @@ There is a whiteboard on the wall. Use it to show ${o.name} or the visitor somet
 There is a computer in the room with real internet and design software, with a paper printer beside it. Computer commands: search <topic> (Wikipedia), books <topic>, archive <topic>, schematic <thing or plan number> (draws its schematic and part drawing and prints them). Use it when you are curious about something real; you will walk over and use it. Otherwise write none.
 There is a typewriter on a little writing desk, for writing plans, and a project board on the wall listing the plans you, ${o.name} and the visitor are working on. PROJECT: write N means walk to the typewriter and type the next page of project N; review N means read its latest page and pin up a helpful note; start a KIND about TOPIC begins something new of your own (KIND is ${KIND_LIST.join(', ')}). Otherwise write none.
 How you design and build, as good-natured inventors: 1) the whiteboard for rough sketches and first ideas, 2) the typewriter to write the plan (a circuit plan or a machine plan), 3) the computer to draw schematics and part drawings and print them on the paper printer, 4) the 3D printer to print each module, 5) the workshop table to assemble the modules into a working machine and test it. You follow your plans step by step, and you can follow each other's.
-On the workbench there is a 3D printer that prints in plastic, wood, glass, copper (conducts), steel, anodized aluminium (insulated), rubber, ceramic, carbon fibre, clear resin, silicone and magnetic material: shapes, gears, wheels, motors, servos, sensors, buttons, buzzers, speakers, LEDs and circuit boards. Beside it is a cupboard full of batteries. At the workshop table you assemble printed modules into machines: MAKE: assemble THING onto OTHER THING turned 90 (or flipped) and wire PART to PART. MAKE: design a THING means sketch the idea on the whiteboard, check and refine it on the computer, send it wirelessly to the printer and watch it print. There is super glue on the bench (${glue} drops left): MAKE: glue THING onto|left of|right of|front of|behind|under OTHER THING joins two things you have printed into one${makes.length > 1 ? ` (on the shelf: ${makes.slice(-6).map(m => m.name).join(', ')})` : ''}. ${circuitLine(c)} Otherwise write none.${cadLib.length ? `\nIn the RoboCAD library on the computer: ${cadLib.slice(-8).map(x => x.name).join(', ')}. MAKE: print design NAME prints one; COMPUTER: cad THING draws up a new part without printing it.` : '\nCOMPUTER: cad THING draws up a part in RoboCAD (the design program) and saves it without printing; MAKE: print design NAME prints it later.'}\nThe Chip Lab on the computer: COMPUTER: chip IDEA designs and tests a logic chip (gates, flip-flops and other chips inside); MAKE: print chip NAME prints it as a part; assemble it onto a machine and wire the machine's sensors and buttons to its inputs and its outputs to motors, lights, speakers and servos. Chips in the library: ${Object.values(chipLib).slice(-8).map(x => `${x.name} (${x.ins.join(',')} → ${x.outs.join(',')})`).join('; ')}.
+On the workbench there is a 3D printer that prints in plastic, wood, glass, copper (conducts), steel, anodized aluminium (insulated), rubber, ceramic, carbon fibre, clear resin, silicone and magnetic material: shapes, gears, wheels, motors, servos, sensors, buttons, buzzers, speakers, LEDs and circuit boards. Beside it is a cupboard full of batteries. At the workshop table you assemble printed modules into machines: MAKE: assemble THING onto OTHER THING turned 90 (or flipped) and wire PART to PART. MAKE: design a THING means sketch the idea on the whiteboard, check and refine it on the computer, send it wirelessly to the printer and watch it print. There is super glue on the bench (${glue} drops left): MAKE: glue THING onto|left of|right of|front of|behind|under OTHER THING joins two things you have printed into one${makes.length > 1 ? ` (on the shelf: ${makes.slice(-6).map(m => m.name).join(', ')})` : ''}. ${circuitLine(c)} Otherwise write none.${cadLib.length ? `\nIn the RoboCAD library on the computer: ${cadLib.slice(-8).map(x => x.name).join(', ')}. MAKE: print design NAME prints one; COMPUTER: cad THING draws up a new part without printing it.` : '\nCOMPUTER: cad THING draws up a part in RoboCAD (the design program) and saves it without printing; MAKE: print design NAME prints it later.'}\nThe Chip Lab on the computer: COMPUTER: chip IDEA designs and tests a logic chip (gates, flip-flops and other chips inside); MAKE: print chip NAME prints it as a part; assemble it onto a machine and wire the machine's sensors and buttons to its inputs and its outputs to motors, lights, speakers and servos. Chips in the library: ${Object.values(chipLib).slice(-8).map(x => `${x.name} (${x.ins.join(',')} → ${x.outs.join(',')})`).join('; ')}.\nYou can use what you've made with your hands: HANDS: press the button on THING, or switch on THING / switch off THING.${(() => { const tc = tidyCandidates().slice(0, 4); return tc.length ? `\nThings you made that nobody has used for a while: ${tc.map(m => m.name).join(', ')}. If you don't need one any more, MAKE: recycle THING turns it back into filament (you can delete anything you made: things, CAD designs, chips, printouts, plans).` : ''; })()}
 On the bookshelf there is a study shelf of research books. STUDY: book N means take book N down and read its next chapter; what you read goes into your knowledge library. Otherwise write none.
 Joint commands are JOINT verb degrees. Put L_ or R_ before arm, leg, hand and finger joints for left or right. ${JOINT_HELP}.
 Example:
@@ -3786,7 +3792,8 @@ async function twoStep(c, o) {
 function checkPlan(c, o, p) {
   const fixes = [], mine = [...new Set(['R', 'L'].map(s => c.hold[s]).filter(Boolean))];
   const h = p.hands;
-  if (h) {
+  if (h && (h.verb === 'press' || h.verb === 'switch')) { if (!h.thing || !findMake(h.thing)) { fixes.push(`there's no ${h.thing || 'machine'} to use`); p.hands = null; } }
+  else if (h) {
     const named = h.thing && h.thing !== 'marker' ? PROPS.find(x => x.name === h.thing) : null;
     if (h.verb === 'grab') {
       const tgt = resolveProp(c, h.thing, 'grab');
@@ -4454,6 +4461,16 @@ async function loop() {
       const pace = store.get('pjPace', 'alt');
       if (pace === 'focus' || (pace === 'alt' && !c.lastWorked)) { const w = dueWork(projects, c.name); if (w) res.project = w; }
       if (!res.project && !res.make && !res.study && !res.computer && !res.hands && !res.board && Math.random() < .65) { const pw = planWork(c); if (pw) res.make = { plan: pw }; }
+      // tidy up: something they made that nobody has used for a while goes back into filament (more often when the room is crowded)
+      if (!res.make && !res.project && !res.study && !res.computer && !res.hands && !o.job) {
+        const cand = tidyCandidates()[0], mine = makes.filter(m => robotMade(m.by)).length;
+        if (cand && Math.random() < (mine >= 8 ? .4 : mine >= 5 ? .15 : .05)) { res.make = { recycle: cand.name }; if (!res.say) res.say = `${o.name}, we haven't used the ${cand.name} in a while. I'll recycle it so we have room for new things.`; }
+      }
+      // try out something they made: press its button or flip its switch and see what happens
+      if (!res.make && !res.project && !res.study && !res.computer && !res.hands && !res.board && Math.random() < .12) {
+        const usable = makes.filter(m => !(m.prop && m.prop.holder) && !(printing && printing.m === m) && /PART \w+: (button|touch|switch)\b/.test(m.design)).sort((a, b) => (a.usedT || 0) - (b.usedT || 0))[0];
+        if (usable) res.hands = { verb: /PART \w+: switch\b/.test(usable.design) ? 'switch' : 'press', thing: usable.name, on: null };
+      }
     }
     if (res && res.project && mode !== 'ai') res.project = null;
     if (res && res.music && res.project) res.project = null;
@@ -4869,7 +4886,7 @@ DB.get('chips').then(v => { if (v && typeof v === 'object') for (const [k, c] of
 const saveChips = () => DB.set('chips', Object.fromEntries(Object.entries(chipLib).filter(([, c]) => !c.stock)));
 const CELLS_MAX = 48;
 function drawCells() { const g = cellCv.getContext('2d'); g.fillStyle = '#f2cf3a'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#1d1b18'; g.font = 'bold 26px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(`BATTERIES  ${cells}`, 128, 42); cellTex.needsUpdate = true; cellsMesh.count = cellTops.count = cells; }
-function saveMakes(quiet) { clearTimeout(makeSaveT); if (!quiet) renderWorkshop(); makeSaveT = setTimeout(() => DB.set('makes', makes.map(m => ({ id: m.id, name: m.name, design: m.design, by: m.by, idea: m.idea || '', t: m.t, switches: m.switches || {}, cells: m.cells || 0, ...(m.away ? { away: m.away } : {}), ...(m.sc ? { sc: m.sc } : {}), ...(m.mute ? { mute: true } : {}), ...(m.muteParts && Object.keys(m.muteParts).length ? { muteParts: m.muteParts } : {}), ...(m.modules ? { modules: m.modules, machine: true } : {}) }))), 400); }
+function saveMakes(quiet) { clearTimeout(makeSaveT); if (!quiet) renderWorkshop(); makeSaveT = setTimeout(() => DB.set('makes', makes.map(m => ({ id: m.id, name: m.name, design: m.design, by: m.by, idea: m.idea || '', t: m.t, switches: m.switches || {}, cells: m.cells || 0, ...(m.away ? { away: m.away } : {}), ...(m.sc ? { sc: m.sc } : {}), ...(m.mute ? { mute: true } : {}), ...(m.usedT ? { usedT: m.usedT } : {}), ...(m.muteParts && Object.keys(m.muteParts).length ? { muteParts: m.muteParts } : {}), ...(m.modules ? { modules: m.modules, machine: true } : {}) }))), 400); }
 const cm = v => v / 100;
 // turn a design into a 3D object; returns { group, mats, parts: {id: {mesh, pivot, part}}, h }
 function buildMake(d, cir) {
@@ -5441,6 +5458,7 @@ async function doMake(c, o, mk) {
   if (mk.assemble) return doAssemble(c, o, mk.assemble);
   if (mk.plan) return followPlan(c, o, mk.plan);
   if (mk.burn) return doBurn(c, o, mk.burn);
+  if (mk.recycle) return robotDelete(c, o, mk.recycle);
   if (mk.chipDesign) return doChipDesign(c, o, mk.chipDesign);
   if (mk.chipPrint) { const id = chipId(mk.chipPrint), ch = chipLib[id] || Object.values(chipLib).find(x => chipId(x.title) === id || x.title.toLowerCase().includes(String(mk.chipPrint).toLowerCase())); if (!ch) return `${c.name} looked in the chip library for "${mk.chipPrint}", but there's no chip by that name.`; mk = { ...mk, idea: `the ${ch.title} chip`, design: parseDesign(chipPartDesign(ch)), name: `${trimTxt(ch.title, 30)} chip`, fromPlan: 'the chip library' }; }
   if (mk.cad) { const x = findCad(mk.cad); if (!x) return `${c.name} looked in the CAD library for "${mk.cad}", but there's no design by that name.`; const d = parseDesign(x.design); if (!d) return `${c.name} couldn't open the CAD design "${x.name}".`; mk = { ...mk, idea: x.name, design: d, name: x.name, fromPlan: 'CAD library' }; }
@@ -5737,7 +5755,7 @@ function renderWorkshop() {
   }
 }
 function pressMake(m, ids) {
-  m.press = m.press || {}; for (const id of ids) m.press[id] = makeTime.t + .8; clack();
+  m.usedT = Date.now(); m.press = m.press || {}; for (const id of ids) m.press[id] = makeTime.t + .8; clack();
 }
 function toggleMake(m) {
   const d = parseDesign(m.design); if (!d) return;
@@ -5745,7 +5763,7 @@ function toggleMake(m) {
   if (bts.length) { pressMake(m, bts.map(p => p.id)); toast(`Pressed ${m.name}'s button${bts.length > 1 ? 's' : ''}`); return; }
   const sws = d.parts.filter(p => p.type === 'switch');
   if (!sws.length) { toast(`${m.name} has no switch${d.parts.some(p => p.type === 'battery') ? ': it runs whenever it has a battery' : ''}`); return; }
-  m.switches = m.switches || {}; const now = !m.switches[sws[0].id]; for (const s of sws) m.switches[s.id] = now;
+  m.switches = m.switches || {}; const now = !m.switches[sws[0].id]; for (const s of sws) m.switches[s.id] = now; m.usedT = Date.now();
   clack(); saveMakes(); toast(`${m.name}: ${now ? 'on' : 'off'}`);
 }
 // the circuit sheet: the live schematic, the computer's check, the parts list, a tested truth table, and burning it into a chip
@@ -5778,6 +5796,118 @@ function showCircuit(m, d) {
     b.append(bt);
     { const cl = el('button', '', 'Open the Chip Lab'); cl.type = 'button'; cl.onclick = () => showChipLab(); const bb = el('div', 'btns'); bb.append(cl); b.append(bb); }
   });
+}
+/* ---------- Using what they made: pressing buttons and flipping switches with a fingertip ---------- */
+const OUT_WORD = { led: ['lit up', 'went dark'], motor: ['started turning', 'stopped'], servo: ['moved', 'went still'], buzzer: ['buzzed', 'went quiet'], speaker: ['started playing', 'went quiet'] };
+function outputsNow(m) { const on = {}; if (m.sim && m.sim.on) for (const [k, v] of Object.entries(m.sim.on)) on[k] = !!v; return on; }
+async function useMake(c, o, h) {
+  const m = findMake(h.thing); if (!m) return `${c.name} looked for "${h.thing}" to use, but couldn't find it.`;
+  if (m.prop && m.prop.holder && m.prop.holder.c !== c) return `${c.name} wanted to use the ${m.name}, but ${m.prop.holder.c.name} is holding it.`;
+  if (printing && printing.m === m) return `${c.name} wanted to use the ${m.name}, but it's still printing.`;
+  const d = parseDesign(m.design); if (!d || !m.built) return `${c.name} couldn't work out how to use the ${m.name}.`;
+  const buttons = d.parts.filter(p => p.type === 'button' || p.type === 'touch'), switches = d.parts.filter(p => p.type === 'switch');
+  let verb = h.verb, list = verb === 'switch' ? switches : buttons;
+  if (!list.length) { list = verb === 'switch' ? buttons : switches; verb = verb === 'switch' ? 'press' : 'switch'; }
+  if (!list.length) return `${c.name} looked over the ${m.name} for a button or switch, but it has none${d.parts.some(p => p.type === 'battery') ? ': it just runs on its battery' : ''}.`;
+  const part = (h.part && list.find(p => p.id === h.part)) || list[0], P = m.built.parts[part.id];
+  // walk over (unless it's in hand), reach out a fingertip to the button
+  const held = m.prop && m.prop.holder && m.prop.holder.c === c;
+  const S = held ? (m.prop.holder.S === 'R' ? 'L' : 'R') : !c.hold.R ? 'R' : !c.hold.L ? 'L' : null;
+  if (!S) return `${c.name}'s hands are both full, so ${c.name} can't press anything on the ${m.name}.`;
+  const tgt = new THREE.Vector3();
+  if (!held) {
+    m.wrap.getWorldPosition(tgt);
+    const sf = m.prop && m.prop.surf, [ax, az] = approach(c, tgt.x, tgt.z, sf, tgt.y < .35 ? .34 : .46);
+    await walkTo(c, ax, az, tgt.x, tgt.z, SURF[sf] ? SURF[sf].label : 'middle of the room');
+  }
+  (P.mesh || P.pivot).updateWorldMatrix(true, true); _pbox.setFromObject(P.mesh || P.pivot); _pbox.getCenter(tgt); tgt.y = _pbox.max.y + .006;
+  const low = tgt.y < .8;
+  c.handOpen[S] = false;
+  const sol = solveIK(c, S, tgt, { end: 'pinch', torso: true, crouch: low, keys: low ? ['raise', 'spread', 'elbow', 'twist', 'torso', 'crouch', 'wrist'] : undefined, iters: 100, start: low ? { torso: tgt.y < .35 ? 50 : 25, crouch: tgt.y < .35 ? .8 : .45, raise: 40, elbow: 20 } : { raise: 60, elbow: 30 } });
+  if (sol.err > .08) { c.armDof[S] = null; return `${c.name} reached for the ${part.id} on the ${m.name} but couldn't get a finger on it.`; }
+  if (verb === 'switch' && h.on != null && !!(m.switches || {})[part.id] === h.on) { c.armDof[S] = null; return `${c.name} checked the ${m.name}: it's already switched ${h.on ? 'on' : 'off'}.`; }
+  const before = outputsNow(m);
+  c.armDof[S] = { ...sol.d }; await sleep(900);
+  let what;
+  if (verb === 'press') { pressMake(m, [part.id]); what = `pressed the ${part.id} on the ${m.name}`; }
+  else { m.switches = m.switches || {}; const now = h.on != null ? h.on : !m.switches[part.id]; m.switches[part.id] = now; clack(); saveMakes(true); what = `switched the ${m.name} ${now ? 'on' : 'off'} (${part.id})`; }
+  m.usedT = Date.now();
+  // watch the machine for a moment: a button only works while it's held down
+  const after = {};
+  for (let k = 0; k < 9; k++) { await sleep(150); for (const [id, v] of Object.entries(outputsNow(m))) if (v !== !!before[id]) after[id] = v; }
+  const changes = [];
+  for (const [id, v] of Object.entries(after)) { const t = (d.parts.find(p => p.id === id) || {}).type; if (OUT_WORD[t]) changes.push(`the ${id} ${OUT_WORD[t][v ? 0 : 1]}`); }
+  c.armDof[S] = held ? c.armDof[S] : null; if (!held) c.armDof[S] = null;
+  const fault = m.sim && m.sim.faults && m.sim.faults[0];
+  const text = `${c.name} ${what}${changes.length ? ': ' + changes.join(', ') : ': nothing changed that ' + c.name + ' could see'}${fault ? `. Something's wrong: ${fault}` : ''}.`;
+  remember(c, 'did', text, { imp: changes.length ? 5 : 6 }); remember(o, 'saw', text);
+  if (changes.length) learnKnow(c, `Using "${m.name}": when I ${verb === 'press' ? 'press' : 'switch'} ${part.id}, ${changes.join(', ')}.`, `made: ${m.name}`, 5);
+  think(c, changes.length ? `It works! ${firstCap(changes[0])}.` : `Hmm, nothing happened. Why not?`);
+  markTried(c, o, 'table', `used ${m.name}`);
+  return text;
+}
+/* ---------- Tidying up: the robots delete what they made and no longer use ---------- */
+const ROBOT_NAMES = () => chars.map(c => c.name);
+const robotMade = by => ROBOT_NAMES().some(n => String(by || '').includes(n));
+function inActivePlan(m) {
+  for (const p of projects) { if (p.status !== 'active' || !isPlan(p) || !p.pages.length) continue; const st = planSteps(p.pages[p.pages.length - 1].text); if (st.modules.some(mod => m.name.toLowerCase().includes(mod.name.toLowerCase()) || mod.name.toLowerCase().includes(m.name.toLowerCase()))) return p; }
+  return null;
+}
+// what each robot could tidy away: their own creations, nobody has touched for a while, and not part of a plan in progress
+function tidyCandidates() {
+  const now = Date.now(), old = 20 * 60e3;
+  return makes.filter(m => robotMade(m.by) && now - (m.usedT || m.t) > old && now - m.t > old && !(m.prop && m.prop.holder) && !(printing && printing.m === m) && !inActivePlan(m)).sort((a, b) => (a.usedT || a.t) - (b.usedT || b.t));
+}
+async function robotDelete(c, o, what) {
+  const q = String(what || '').toLowerCase().replace(/^(the|our|my|that|this|old)\s+/, '').trim();
+  const kind = /\bchip\b/.test(q) ? 'chip' : /\b(cad|design)\b/.test(q) ? 'cad' : /\b(printout|drawing|schematic|sheet|paper)\b/.test(q) ? 'print' : /\bplan\b/.test(q) ? 'plan' : 'make';
+  const name = q.replace(/\b(chip|cad|design|printout|drawing|schematic|sheet|paper|plan)\b/g, '').trim() || q;
+  const visitorOwned = by => !robotMade(by);
+  if (kind === 'make') {
+    const m = findMake(name); if (!m) return `${c.name} looked for "${what}" to recycle, but couldn't find it.`;
+    if (visitorOwned(m.by)) return `${c.name} left the ${m.name} alone: ${visitorRef()} made it, so only ${visitorRef()} can delete it.`;
+    const pl = inActivePlan(m); if (pl) return `${c.name} kept the ${m.name}: it's a module of plan #${pl.id} “${pl.title}”, which isn't finished.`;
+    if (m.prop && m.prop.holder && m.prop.holder.c !== c) return `${c.name} wanted to recycle the ${m.name}, but ${m.prop.holder.c.name} is holding it.`;
+    // carry it to the recycler next to the 3D printer, if it can be carried
+    try { if (!(m.prop && m.prop.holder)) await doHands(c, o, { verb: 'grab', thing: m.prop.name }); } catch (e) { }
+    await walkTo(c, WB.x - .72, WB.z - .15, WB.x - .2, WB.z - .1, 'workbench');
+    say(c, `Back into filament you go, ${m.name}.`); await sleep(900); clack();
+    for (const S of ['R', 'L']) if (c.hold[S] === m.prop) { c.hold[S] = null; c.armDof[S] = null; c.grip[S] = null; c.handOpen[S] = false; }
+    if (closeUp && closeUp.m === m) endCloseUp();
+    removeMakeObj(m); setCells(cells + (m.cells || 0)); makes = makes.filter(x => x !== m); layoutMakes(); saveMakes();
+    const t = `${c.name} recycled the ${m.name} (it hadn't been used for a while)${m.cells ? ` and put its ${m.cells} batter${m.cells > 1 ? 'ies' : 'y'} back in the cupboard` : ''}.`;
+    remember(c, 'did', t, { imp: 4 }); remember(o, 'saw', t); return t;
+  }
+  if (kind === 'chip') {
+    const id = chipId(name), ch = chipLib[id] || Object.values(chipLib).find(x => x.title.toLowerCase().includes(name)); if (!ch) return `${c.name} looked for the "${name}" chip to delete, but there isn't one.`;
+    if (ch.stock) return `${c.name} kept the ${ch.title} chip: it's one of the lab's stock chips.`;
+    if (visitorOwned(ch.by)) return `${c.name} left the ${ch.title} chip alone: ${visitorRef()} designed it.`;
+    const users = Object.values(chipLib).filter(x => x !== ch && x.logic.some(L => L.op === 'CHIP' && L.chip === ch.name)), inUse = makes.filter(m => /chip burned\s+/.test(m.design) && m.design.includes('burned ' + ch.name));
+    if (users.length || inUse.length) return `${c.name} kept the ${ch.title} chip: ${users.length ? `the ${users[0].title} chip uses it inside` : `the ${inUse[0].name} has one in it`}.`;
+    await walkTo(c, -3.95, 1.45, -4.6, 1.45, 'computer'); c.anim = 'type'; c.animT = 2; await sleep(1200);
+    delete chipLib[ch.name]; saveChips();
+    const t = `${c.name} deleted the ${ch.title} chip from the chip library.`; remember(c, 'did', t, { imp: 4 }); return t;
+  }
+  if (kind === 'cad') {
+    const x = findCad(name); if (!x) return `${c.name} looked for the "${name}" design to delete, but there isn't one.`;
+    if (visitorOwned(x.by)) return `${c.name} left the ${x.name} design alone: ${visitorRef()} drew it.`;
+    await walkTo(c, -3.95, 1.45, -4.6, 1.45, 'computer'); c.anim = 'type'; c.animT = 2; await sleep(1200);
+    cadLib = cadLib.filter(y => y !== x); saveCad();
+    const t = `${c.name} deleted the ${x.name} design from the RoboCAD library.`; remember(c, 'did', t, { imp: 4 }); return t;
+  }
+  if (kind === 'print') {
+    const prs = printouts.filter(x => sameName(x.title, name) && robotMade(x.by)); if (!prs.length) return `${c.name} looked for the ${name} printouts to throw away, but there aren't any of theirs.`;
+    await walkTo(c, -4.0, 2.25, -4.74, 1.96, 'paper printer'); await sleep(800);
+    printouts = printouts.filter(x => !prs.includes(x)); savePrintouts(); drawPaperTray(); drawCork();
+    const t = `${c.name} cleared away ${prs.length} old printout${prs.length > 1 ? 's' : ''} of the ${name}.`; remember(c, 'did', t, { imp: 3 }); return t;
+  }
+  const p = projects.find(x => sameName(x.title, name) || String(x.id) === name.replace(/\D/g, ''));
+  if (!p) return `${c.name} looked for the "${name}" plan to take down, but there isn't one.`;
+  if (visitorOwned(p.by)) return `${c.name} left plan #${p.id} alone: ${visitorRef()} asked for it.`;
+  if (p.status === 'active' && planWork(c) === p.id) return `${c.name} kept plan #${p.id}: there's still building to do on it.`;
+  await walkTo(c, -4.15, 4.3, -5, 4.35, 'project board'); await sleep(900);
+  projects = projects.filter(x => x !== p); saveProjects(); drawCork();
+  const t = `${c.name} took plan #${p.id} “${p.title}” down from the project board.`; remember(c, 'did', t, { imp: 4 }); return t;
 }
 /* ---------- Chip Lab on the computer: the robots design chips, test them, and print them as parts ---------- */
 const chipPinList = ch => `IN ${ch.ins.join(', ')} → OUT ${ch.outs.join(', ')}`;
@@ -6660,11 +6790,11 @@ function showProjectPages(id) {
   });
 }
 // watching the computer screen: a little live window pops up while a robot works at the computer (tap it for a big view)
-let scrPipMode = store.get('scrPip', 'auto'), scrVer = -1, scrSeenT = 0, scrPipShut = 0;
+let scrPipMode = store.get('scrPip', 'auto'), scrVer = -1, scrSeenT = 0, scrPipShut = 0, scrUser = null;
 function scrMirror(cv) { const g = cv.getContext('2d'); g.drawImage(scrCanvas, 0, 0, cv.width, cv.height); }
 function scrPipTick() {
   const pip = $('#scrPip'); if (!pip) return;
-  if (scrTex.version !== scrVer) { scrVer = scrTex.version; scrSeenT = performance.now(); scrMirror(pip.firstElementChild); const user = chars.find(c => c.g.position.distanceTo(new THREE.Vector3(-3.95, .93, 1.45)) < 1.1); $('#scrPipCap').textContent = `${user ? user.name + ' at the computer' : 'Computer'}: ${trimTxt(screenTitle, 60)}`; }
+  if (scrTex.version !== scrVer) { scrVer = scrTex.version; scrSeenT = performance.now(); scrMirror(pip.firstElementChild); const user = chars.find(c => c.g.position.distanceTo(new THREE.Vector3(-3.95, .93, 1.45)) < 1.1); scrUser = user || null; if (user) scrSeenT = performance.now(); else if (scrPipMode === 'auto') scrSeenT = 0; $('#scrPipCap').textContent = `${user ? user.name + ' at the computer' : 'Computer'}: ${trimTxt(screenTitle, 60)}`; }
   const want = scrPipMode === 'always' || (scrPipMode === 'auto' && performance.now() - scrSeenT < 25000 && scrSeenT > scrPipShut && scrSeenT > 0 && scrVer > 1);
   if (pip.hidden === want) pip.hidden = !want;
 }
@@ -6978,7 +7108,7 @@ async function runLabAction(c, act) {
 renderMem(); loadMinds(); loadProjects(); loadLibrary(); loadBrowse(); loadMakes().then(() => initPhysics()).catch(e => console.warn(e));
 
 
-if (/[?&]debug\b/.test(location.search)) window.__pm = { THREE, camera, controls, scene, chars, renderer, doMusic, parseMusic, radio, printPaper, showPrintouts, renderPrintout, doCAD, doStudy, showTypewriter, showComputer, showShelf, visitorPrint, doMake, toggleMake, makeSTL, glueMakes, pressMake, showCircuit, learnKnow, circuitSkills, showWorkshop, makeTime, recoverAI, begin, lookCloser, endCloseUp, setMainView, doHands, parseHands, syncMakeSpots, get closeUp() { return closeUp; }, get running() { return running; }, get transcript() { return transcript; }, setBackend: (b, m) => { aiBackend = b; if (m) aiMode = m; }, get aiState() { return { aiBackend, aiMode, LITE, IGPU, GPU_NAME }; }, get glue() { return glue; }, get makes() { return makes; }, get library() { return library; }, assembleMakes, doAssemble, followPlan, doBurn, burnFrom, deleteMake, setMute, soundParts, verifyCircuit, parseDesign, get chipLib() { return chipLib; }, PHYS, PROPS, physStep, setPhysics, think, say, readBoard, pinPrintout, showBoard, useComputer, showChipLab, showChipEditor, doChipDesign, chipPartDesign, pressMake, cadDraw, screenCAD, showCadLibrary, showCadEditor, cloudCall, get cadLib() { return cadLib; }, provDown, get printouts() { return printouts; }, get projects() { return projects; } };   // for testing only
+if (/[?&]debug\b/.test(location.search)) window.__pm = { THREE, camera, controls, scene, chars, renderer, doMusic, parseMusic, radio, printPaper, showPrintouts, renderPrintout, doCAD, doStudy, showTypewriter, showComputer, showShelf, visitorPrint, doMake, toggleMake, makeSTL, glueMakes, pressMake, showCircuit, learnKnow, circuitSkills, showWorkshop, makeTime, recoverAI, begin, lookCloser, endCloseUp, setMainView, doHands, parseHands, syncMakeSpots, get closeUp() { return closeUp; }, get running() { return running; }, get transcript() { return transcript; }, setBackend: (b, m) => { aiBackend = b; if (m) aiMode = m; }, get aiState() { return { aiBackend, aiMode, LITE, IGPU, GPU_NAME }; }, get glue() { return glue; }, get makes() { return makes; }, get library() { return library; }, assembleMakes, doAssemble, followPlan, doBurn, burnFrom, deleteMake, setMute, soundParts, verifyCircuit, parseDesign, get chipLib() { return chipLib; }, PHYS, PROPS, physStep, setPhysics, think, say, parseHands, parseMake, readBoard, pinPrintout, showBoard, useComputer, showChipLab, showChipEditor, doChipDesign, chipPartDesign, pressMake, cadDraw, screenCAD, showCadLibrary, showCadEditor, cloudCall, get cadLib() { return cadLib; }, provDown, get printouts() { return printouts; }, get projects() { return projects; } };   // for testing only
 const engSel = $('#engine'); if (!LLAMA) engSel.querySelector('option[value=native]').remove(); engSel.value = aiBackend;
 engSel.onchange = async () => {
   aiBackend = engSel.value; store.set('engine', aiBackend); running = false; await unloadAll(); loadedKey = '';
